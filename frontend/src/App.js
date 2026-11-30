@@ -56,6 +56,7 @@ import AppLayout from './components/AppLayout';
 import CommandCenter from './workspace/pages/CommandCenter';
 import { DashboardRouter, B2CDashboard, B2BFounderDashboard, B2BSalesDashboard } from './workspace/pages/Dashboards';
 import UniversalDemoDashboard from './workspace/pages/UniversalDemoDashboard';
+import AriaSsotDemo from './workspace/pages/AriaSsotDemo';
 import AriaDemoPulse from './pages/landing/AriaDemoPulse';
 import LeadFeed from './workspace/pages/LeadFeed';
 import LeadDetail from './workspace/pages/LeadDetail';
@@ -180,7 +181,8 @@ function App() {
                   <Route path="/demo" element={<InteractiveDemo />} />
                   <Route path="/demo-sandbox" element={<DemoSandbox />} />
                   {/* Public universal sales demo dashboard — no auth required */}
-                  <Route path="/aria-demo" element={<UniversalDemoDashboard />} />
+                  <Route path="/aria-demo" element={<AriaSsotDemo />} />
+                  <Route path="/aria-demo/personalised" element={<UniversalDemoDashboard />} />
                   <Route path="/aria-demo/pulse" element={<AriaDemoPulse />} />
                   <Route path="/apply" element={<Apply />} />
                   <Route path="/apply/thank-you" element={<ApplyThankYou />} />
