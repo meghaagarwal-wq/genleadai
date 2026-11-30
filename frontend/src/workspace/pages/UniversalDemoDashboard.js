@@ -38,6 +38,7 @@ import InstinctFeedScreen   from './demo/InstinctFeedScreen';
 import AskAriaBar           from './demo/AskAriaBar';
 import RecordDemoButton     from './demo/RecordDemoButton';
 import PrefillPrompt        from './demo/PrefillPrompt';
+import ProfileEditor        from './demo/ProfileEditor';
 import { openCalendlyPopup } from '../../lib/calendlyPopup';
 import { getOrCreateSessionId, getIdentity, setIdentity, postAnalytics } from '../../lib/demoSession';
 
@@ -149,9 +150,12 @@ function applyScenario(persona, scenarioKey) {
   };
 }
 
-// Random within a range — used for initial saved-counter seed
-function randomBase(min, max) {
-  return min + Math.random() * (max - min);
+// "$12.4K pipeline" → 12400 (legacy sample cards carry only a label)
+function parseMoney(s) {
+  const m = String(s || '').match(/\$([\d.,]+)\s*([KM]?)/i);
+  if (!m) return 0;
+  const n = parseFloat(m[1].replace(/,/g, ''));
+  return Math.round(n * ({ K: 1e3, M: 1e6 }[m[2].toUpperCase()] || 1));
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -161,6 +165,7 @@ export default function UniversalDemoDashboard() {
   const [params, setParams] = useSearchParams();
   // ── URL params: ?company=<domain>&brand=&tagline=&mode=&scenario= ──
   const companyParam    = params.get('company') || null;
+  const profileEditParam = params.get('profile') || null;
   const brandOverride   = params.get('brand')   || null;
   const taglineOverride = params.get('tagline') || null;
   const initialMode     = ['b2c', 'b2b', 'hybrid'].includes(params.get('mode')) ? params.get('mode') : 'b2c';
@@ -205,9 +210,16 @@ export default function UniversalDemoDashboard() {
     let cancelled = false;
     const ctrl = new AbortController();
     const timeout = setTimeout(() => ctrl.abort(), 25000);
+    const edited = profileEditParam
+      ? fetch(`${apiUrl}/api/enrich/profile/${encodeURIComponent(profileEditParam)}`, { signal: ctrl.signal })
+          .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      : Promise.resolve(null);
     fetch(`${apiUrl}/api/enrich?domain=${encodeURIComponent(companyParam)}`, { signal: ctrl.signal })
       .then((r) => r.json())
-      .then((data) => { if (!cancelled) setEnrichment(data); })
+      .then(async (data) => {
+        const e = await edited;
+        if (!cancelled) setEnrichment(e?.profile ? { ...data, profile: e.profile } : data);
+      })
       .catch(() => {
         if (cancelled) return;
         const clean = companyParam.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0].toLowerCase();
@@ -225,6 +237,7 @@ export default function UniversalDemoDashboard() {
       })
       .finally(() => clearTimeout(timeout));
     return () => { cancelled = true; ctrl.abort(); clearTimeout(timeout); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyParam, apiUrl]);
 
   // Auto-select mode from the company profile so the toggle always matches the data.
@@ -237,6 +250,19 @@ export default function UniversalDemoDashboard() {
 
   const profile = enrichment?.profile || null;
   const profileLoading = !!companyParam && !enrichment;
+  const [showEditor, setShowEditor] = useState(false);
+  const handleProfileSaved = useCallback((id, edited) => {
+    setEnrichment((prev) => ({ ...(prev || {}), domain: edited.domain, profile: edited }));
+    setMode(edited.business_model);
+    setParams((prev) => {
+      const n = new URLSearchParams(prev);
+      n.set('profile', id);
+      n.set('company', edited.domain);
+      n.delete('mode');
+      return n;
+    }, { replace: true });
+    setShowEditor(false);
+  }, [setParams]);
 
   const brand = useMemo(() => {
     const p = PERSONAS[mode].brand;
@@ -261,32 +287,37 @@ export default function UniversalDemoDashboard() {
   }, [story, mode, scenario, brand]);
 
   const [approvals, setApprovals] = useState(() => APPROVALS[initialMode] || []);
+  const impactBase = story?.impactBase || { money: 4200, hours: 6.5, approved: 7, drafts: 19 };
+  const ZERO_GAIN = { money: 0, hours: 0, approved: 0, sent: 0 };
+  const [gain, setGain] = useState(ZERO_GAIN);
   useEffect(() => {
     setApprovals(story ? story.approvals : (APPROVALS[mode] || []));
+    setGain(ZERO_GAIN);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, story]);
-  const [savedMoney, setSavedMoney] = useState(() => randomBase(2400, 8200));
-  const [savedHours, setSavedHours] = useState(() => randomBase(6.4, 18.2));
-  // Slow ambient increment so the tile feels alive
-  useEffect(() => {
-    const t = setInterval(() => {
-      setSavedMoney((v) => v + Math.round(3 + Math.random() * 12));
-      setSavedHours((v) => v + 0.02);
-    }, 3200);
-    return () => clearInterval(t);
-  }, []);
+  const impact = {
+    money: impactBase.money + gain.money, hours: impactBase.hours + gain.hours,
+    approved: impactBase.approved + gain.approved, sent: gain.sent,
+  };
+  const savedMoney = impact.money;
+  const savedHours = impact.hours;
 
+  // Impact only moves when the user approves an action.
+  const approvalsRef = useRef(approvals);
+  approvalsRef.current = approvals;
   const handleApprove = useCallback((id) => {
-    setApprovals((prev) => prev.filter((a) => a.id !== id));
-    setSavedMoney((v) => v + Math.round(180 + Math.random() * 320));
-    setSavedHours((v) => v + 0.4 + Math.random() * 0.6);
+    const a = approvalsRef.current.find((x) => x.id === id);
+    if (!a) return;
+    approvalsRef.current = approvalsRef.current.filter((x) => x.id !== id);
+    const amt = a.amount ?? parseMoney(a.value);
+    setGain((v) => ({ money: v.money + amt, hours: v.hours + (a.hours ?? 0.5), approved: v.approved + 1, sent: v.sent + (a.drafts?.length || 0) }));
+    setApprovals((prev) => prev.filter((x) => x.id !== id));
   }, []);
 
-  // iter174 — Ask ARIA injects a drafted-action card at the top of Approvals.
+  // Ask ARIA injects a drafted-action card at the top of Approvals.
   const handleAddAction = useCallback((card) => {
-    setApprovals((prev) => [{ ...card, _new: true }, ...prev]);
+    setApprovals((prev) => [{ ...card, id: card.id || `ask-${Date.now()}`, _new: true }, ...prev]);
     setTab('command');
-    setSavedMoney((v) => v + Math.round(40 + Math.random() * 80));
-    setSavedHours((v) => v + 0.1);
   }, []);
 
   // iter174 — Copy shareable demo link with current mode/scenario/company.
@@ -294,7 +325,8 @@ export default function UniversalDemoDashboard() {
   const handleCopyLink = useCallback(() => {
     const u = new URL(window.location.href);
     // Ensure current state is captured even if the URL is stale
-    u.searchParams.set('mode', mode);
+    if (profile && mode === profile.business_model) u.searchParams.delete('mode');
+    else u.searchParams.set('mode', mode);
     if (scenario && scenario !== 'default') u.searchParams.set('scenario', scenario);
     else u.searchParams.delete('scenario');
     if (enrichment?.domain) u.searchParams.set('company', enrichment.domain);
@@ -302,7 +334,7 @@ export default function UniversalDemoDashboard() {
     navigator.clipboard.writeText(u.toString());
     setLinkCopied(true);
     setTimeout(() => setLinkCopied(false), 1600);
-  }, [mode, scenario, enrichment, companyParam]);
+  }, [mode, scenario, enrichment, companyParam, profile]);
 
   // iter176 — Book a walkthrough, passing the current demo URL + prospect
   // identity to Calendly so the booking form is prefilled.
@@ -385,11 +417,7 @@ export default function UniversalDemoDashboard() {
     }
   }, []);
 
-  const handleNewSignal = useCallback(() => {
-    // A streamed signal is small credit — reads as "ARIA caught this for you"
-    setSavedMoney((v) => v + Math.round(24 + Math.random() * 60));
-    setSavedHours((v) => v + 0.05 + Math.random() * 0.1);
-  }, []);
+  const handleNewSignal = useCallback(() => {}, []);
 
   const handleExportPDF = async () => {
     if (!captureRef.current || exporting) return;
@@ -485,7 +513,11 @@ export default function UniversalDemoDashboard() {
         apiUrl={apiUrl}
         profile={profile}
         loading={profileLoading}
+        onEditProfile={() => setShowEditor(true)}
       />
+      {showEditor && profile && (
+        <ProfileEditor profile={profile} apiUrl={apiUrl} onSaved={handleProfileSaved} onClose={() => setShowEditor(false)} T={T} />
+      )}
       <TabBar tab={tab} setTab={setTab} />
       {profileLoading ? (
         <PersonalisingState domain={companyParam} />
@@ -500,6 +532,8 @@ export default function UniversalDemoDashboard() {
               brand={brand}
               savedMoney={savedMoney}
               savedHours={savedHours}
+              approvedCount={impact.approved}
+              draftsWritten={impactBase.drafts + impact.sent + approvals.reduce((s, a) => s + (a.drafts?.length || 0), 0)}
               onApprove={handleApprove}
               T={T}
             />
@@ -544,7 +578,7 @@ function PersonalisingState({ domain }) {
 // ─────────────────────────────────────────────────────────────────
 // Top bar — brand + Industry Mode pill + Scenario + Export PDF
 // ─────────────────────────────────────────────────────────────────
-function TopBar({ mode, setMode, scenario, setScenario, brand, onExport, exporting, onPersonalise, onCopyLink, linkCopied, onBook, theme, onToggleTheme, apiUrl, profile, loading }) {
+function TopBar({ mode, setMode, scenario, setScenario, brand, onExport, exporting, onPersonalise, onCopyLink, linkCopied, onBook, theme, onToggleTheme, apiUrl, profile, loading, onEditProfile }) {
   const today = new Date().toLocaleDateString('en-US', {
     weekday: 'long', month: 'long', day: 'numeric',
   });
@@ -556,23 +590,7 @@ function TopBar({ mode, setMode, scenario, setScenario, brand, onExport, exporti
     >
       <div className="max-w-[1400px] mx-auto px-6 py-4 flex items-center justify-between gap-6 flex-wrap">
         <div className="flex items-center gap-4 min-w-0">
-          {brand.logoUrl ? (
-            <img
-              src={brand.logoUrl}
-              alt=""
-              className="w-10 h-10 rounded-xl shrink-0 object-cover"
-              style={{ background: T.card, border: `1px solid ${T.line}` }}
-              onError={(e) => { e.currentTarget.style.display = 'none'; }}
-              data-testid="brand-logo"
-            />
-          ) : (
-            <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-              style={{ background: T.accentDeep, color: '#fff' }}
-            >
-              <Sparkles size={18} strokeWidth={2.2} />
-            </div>
-          )}
+          <BrandLogo url={brand.logoUrl} name={brand.companyName} />
           <div className="min-w-0">
             <div
               className="text-[22px] leading-none tracking-tight font-semibold truncate"
@@ -595,6 +613,14 @@ function TopBar({ mode, setMode, scenario, setScenario, brand, onExport, exporti
             <Edit2 size={10} /> Personalise
           </button>
           {profile && <PersonalisedChip profile={profile} />}
+          {profile && (
+            <button onClick={onEditProfile} data-testid="edit-profile-btn"
+              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full"
+              style={{ background: T.card, color: T.ink, border: `1px solid ${T.line}`, fontWeight: 600 }}
+              title="Correct products, buyers and deal size">
+              <Edit2 size={10} /> Edit profile
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -660,13 +686,51 @@ function TopBar({ mode, setMode, scenario, setScenario, brand, onExport, exporti
   );
 }
 
+function BrandLogo({ url, name }) {
+  const [bad, setBad] = useState(false);
+  useEffect(() => { setBad(false); }, [url]);
+  const box = 'w-10 h-10 rounded-xl shrink-0';
+  if (!url || bad) {
+    return (
+      <div className={`${box} flex items-center justify-center text-lg font-semibold`}
+        style={{ background: T.accentDeep, color: '#fff', fontFamily: T.fontDisplay }} data-testid="brand-monogram">
+        {(name || '?').trim().charAt(0).toUpperCase()}
+      </div>
+    );
+  }
+  return (
+    <div className={`${box} flex items-center justify-center overflow-hidden p-1.5`}
+      style={{ background: '#fff', border: `1px solid ${T.line}` }}>
+      <img
+        src={url}
+        alt={`${name} logo`}
+        className="max-w-full max-h-full object-contain"
+        onLoad={(e) => {
+          const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+          if (w < 16 || h < 16 || w / h > 2.2 || h / w > 2.2) setBad(true);
+        }}
+        onError={() => setBad(true)}
+        data-testid="brand-logo"
+      />
+    </div>
+  );
+}
+
 function ScenarioPicker({ scenario, setScenario }) {
   const [open, setOpen] = useState(false);
+  const [alignRight, setAlignRight] = useState(false);
+  const btnRef = useRef(null);
   const active = SCENARIOS[scenario] || SCENARIOS.default;
+  const toggle = () => {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (r) setAlignRight(r.left + 240 > window.innerWidth - 8);
+    setOpen((v) => !v);
+  };
   return (
     <div className="relative" data-testid="scenario-picker">
       <button
-        onClick={() => setOpen((v) => !v)}
+        ref={btnRef}
+        onClick={toggle}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium transition-colors"
         style={{ background: T.card, color: T.ink, border: `1px solid ${T.line}` }}
@@ -682,11 +746,12 @@ function ScenarioPicker({ scenario, setScenario }) {
       </button>
       {open && (
         <div
-          className="absolute right-0 mt-1.5 rounded-xl overflow-hidden z-40"
+          className={`absolute ${alignRight ? 'right-0' : 'left-0'} mt-1.5 rounded-xl overflow-hidden z-40`}
           style={{
             background: T.card, border: `1px solid ${T.line}`,
-            boxShadow: '0 10px 30px rgba(23,24,28,0.12)', minWidth: 220,
+            boxShadow: '0 10px 30px rgba(23,24,28,0.12)', width: 240, maxWidth: 'calc(100vw - 16px)',
           }}
+          data-testid="scenario-menu"
           role="listbox"
         >
           {Object.values(SCENARIOS).map((s) => {
@@ -725,7 +790,7 @@ function PersonalisedChip({ profile }) {
         className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full"
         style={{ background: T.card, color: T.muted, border: `1px solid ${T.line}`, fontWeight: 600 }}
       >
-        <Sparkles size={10} style={{ color: T.accent }} /> Personalised from {profile.domain}
+        <Sparkles size={10} style={{ color: T.accent }} /> Personalised from {profile.domain}{profile.source === 'edited' ? ' · edited' : ''}
       </button>
       {open && (
         <div
@@ -741,7 +806,7 @@ function PersonalisedChip({ profile }) {
           <div><span style={{ color: T.muted }}>Typical deal · </span>{money(profile.acv)} · {profile.cycle_days}-day cycle</div>
           <div><span style={{ color: T.muted }}>Pains · </span>{profile.pain_points.join('; ')}</div>
           <div className="pt-1" style={{ color: T.muted }}>
-            {profile.source === 'llm' ? 'Summarised from the public website.' : 'Website unavailable — generic industry profile.'} All figures are sample data.
+            {{ llm: 'Summarised from the public website.', edited: 'Edited by your team.' }[profile.source] || 'Website unavailable — generic industry profile.'} All figures are sample data.
           </div>
         </div>
       )}
@@ -943,7 +1008,12 @@ function OverviewScreen({ persona }) {
       {/* Two-up: revenue trend + top movers */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
-          <SectionTitle eyebrow="Revenue" title="Trailing 30 days" sub="Daily booked revenue." />
+          <SectionTitle eyebrow="Revenue" title="Trailing 30 days"
+            sub={persona.header.revenue30
+              ? (persona.key === 'b2b'
+                ? `Daily booked ARR · ${money(persona.header.revenue30)} in the last 30 days of this quarter's ${money(persona.header.totalRev)}.`
+                : `Daily booked revenue · ${money(persona.header.revenue30)} total, matching Revenue (30d).`)
+              : 'Daily booked revenue.'} />
           <div style={{ height: 220 }}>
             <ResponsiveContainer>
               <AreaChart data={persona.header.revenueSpark}>
@@ -959,7 +1029,7 @@ function OverviewScreen({ persona }) {
                 <Tooltip
                   contentStyle={{ fontFamily: T.fontUi, fontSize: 12, borderRadius: 8, border: `1px solid ${T.line}`, background: T.card, color: T.ink }}
                   formatter={(v) => [`$${Number(v).toLocaleString()}`, 'Revenue']}
-                  labelFormatter={(l) => `Day ${l}`}
+                  labelFormatter={(l) => (typeof l === 'number' ? `Day ${l}` : l)}
                 />
                 <Area type="monotone" dataKey="value" stroke={T.accent} strokeWidth={2} fill="url(#revfill)" />
               </AreaChart>
@@ -1085,8 +1155,10 @@ function JourneyScreen({ persona }) {
     <div className="pt-6 space-y-6" data-testid="screen-journey">
       <SectionTitle
         eyebrow="Account journey"
-        title="32 touchpoints, first touch to advocacy"
-        sub="Every signal ARIA reads or emits across the buyer path."
+        title={persona.journeyAccount ? `${persona.journeyAccount.company} · 32 touchpoints, first touch to advocacy` : '32 touchpoints, first touch to advocacy'}
+        sub={persona.cycle
+          ? `${persona.journeyAccount.name} (${persona.journeyAccount.role}). ${persona.key === 'b2c' ? 'First purchase' : 'Contract signed'} on day ${persona.cycle} — the same ${persona.cycle}-day median cycle shown on Overview.`
+          : 'Every signal ARIA reads or emits across the buyer path.'}
       />
 
       <Card>
@@ -1116,7 +1188,7 @@ function JourneyScreen({ persona }) {
                   <div
                     key={t.idx}
                     className="rounded-xl px-3 py-2.5 flex items-start gap-3"
-                    style={{ background: T.canvas, border: `1px solid ${T.line}` }}
+                    style={{ background: T.canvas, border: `1px solid ${t.isClose ? T.accent : T.line}` }}
                     data-testid={`touchpoint-${t.idx}`}
                   >
                     <div
@@ -1131,6 +1203,7 @@ function JourneyScreen({ persona }) {
                         <span>{t.channel}</span>
                         <span>·</span>
                         <span>day +{t.dayOffset}</span>
+                        {t.date && <><span>·</span><span>{t.date}</span></>}
                       </div>
                     </div>
                   </div>
@@ -1288,13 +1361,13 @@ function RevenueScreen({ persona }) {
         {/* Cohort */}
         <Card className="lg:col-span-2" padded={false}>
           <div className="p-5 pb-3">
-            <SectionTitle eyebrow="Cohort" title="Retention by month" />
+            <SectionTitle eyebrow="Cohort" title={persona.revenue.cohortUnit === 'quarter' ? 'Retention by quarter since first purchase' : 'Retention by month'} />
           </div>
           <table className="w-full text-sm" data-testid="cohort-table">
             <thead>
               <tr style={{ borderTop: `1px solid ${T.line}`, borderBottom: `1px solid ${T.line}` }}>
                 <th className="text-left px-5 py-2 text-[11px] uppercase tracking-[0.12em]" style={{ color: T.muted }}>Cohort</th>
-                {['M0', 'M1', 'M2', 'M3', 'M4', 'M5'].map((h) => (
+                {(persona.revenue.cohortUnit === 'quarter' ? ['Q0', 'Q+1', 'Q+2', 'Q+3', 'Q+4', 'Q+5'] : ['M0', 'M1', 'M2', 'M3', 'M4', 'M5']).map((h) => (
                   <th key={h} className="text-center px-3 py-2 text-[11px] uppercase tracking-[0.12em]" style={{ color: T.muted }}>{h}</th>
                 ))}
               </tr>

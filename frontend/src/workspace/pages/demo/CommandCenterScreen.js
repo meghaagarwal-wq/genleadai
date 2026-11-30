@@ -10,7 +10,7 @@
  *
  * Content flows in via props so the parent controls persona + brand.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Sparkles, Check, X, Edit3, ChevronDown, ChevronUp, ArrowRight, Clock,
   DollarSign, Mail, MessageSquare, Send, Zap, TrendingUp,
@@ -24,13 +24,13 @@ const CHANNEL_ICONS = {
   Internal:   Zap,
 };
 
-export default function CommandCenterScreen({ persona, approvals, brand, savedMoney, savedHours, onApprove, T }) {
+export default function CommandCenterScreen({ persona, approvals, brand, savedMoney, savedHours, approvedCount, draftsWritten, onApprove, T }) {
   const kpis = persona.header.kpis.slice(0, 4);
 
   return (
     <div className="pt-6 space-y-6" data-testid="screen-command-center">
       {/* Hero saved counter */}
-      <SavedTile brand={brand} savedMoney={savedMoney} savedHours={savedHours} approvalsCount={approvals.length} T={T} />
+      <SavedTile key={`${persona.key}-${persona.header.kpis[0].value}`} brand={brand} savedMoney={savedMoney} savedHours={savedHours} pending={approvals.length} approvedCount={approvedCount} draftsWritten={draftsWritten} T={T} />
 
       {/* Compact KPI strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -88,7 +88,43 @@ export default function CommandCenterScreen({ persona, approvals, brand, savedMo
 }
 
 // ───────────────────────── Saved-counter tile ─────────────────────────
-function SavedTile({ brand, savedMoney, savedHours, approvalsCount, T }) {
+// Counts up from the previous value; only re-runs when the value changes.
+function useCountUp(target, ms = 700) {
+  const [v, setV] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    const start = performance.now();
+    const a = from.current;
+    if (a === target) return undefined;
+    let raf;
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / ms);
+      const e = 1 - Math.pow(1 - t, 3);
+      setV(a + (target - a) * e);
+      if (t < 1) raf = requestAnimationFrame(step);
+      else from.current = target;
+    };
+    raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); from.current = target; };
+  }, [target, ms]);
+  return v;
+}
+
+function SavedTile({ brand, savedMoney, savedHours, pending, approvedCount, draftsWritten, T }) {
+  const money = useCountUp(savedMoney);
+  const hours = useCountUp(savedHours);
+  const prev = useRef(savedMoney);
+  const [gain, setGain] = useState(null);
+  useEffect(() => {
+    const d = savedMoney - prev.current;
+    prev.current = savedMoney;
+    if (d > 0) {
+      setGain(d);
+      const t = setTimeout(() => setGain(null), 1600);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [savedMoney]);
   return (
     <div
       className="rounded-2xl relative overflow-hidden"
@@ -107,19 +143,28 @@ function SavedTile({ brand, savedMoney, savedHours, approvalsCount, T }) {
             style={{ color: T.accent, fontWeight: 600 }}>
             <Sparkles size={12} /> ARIA impact · this month
           </div>
-          <div className="text-[42px] leading-none font-semibold tabular-nums tracking-tight"
-            style={{ fontFamily: T.fontDisplay, color: T.ink, letterSpacing: '-0.02em' }}
-            data-testid="saved-money">
-            {formatMoney(savedMoney)}
+          <div className="flex items-baseline gap-3">
+            <div className="text-[42px] leading-none font-semibold tabular-nums tracking-tight"
+              style={{ fontFamily: T.fontDisplay, color: T.ink, letterSpacing: '-0.02em' }}
+              data-testid="saved-money">
+              {formatMoney(money)}
+            </div>
+            {gain && (
+              <span className="text-sm font-semibold tabular-nums px-2 py-0.5 rounded-full animate-pulse"
+                style={{ background: 'rgba(74,222,128,0.15)', color: T.success }} data-testid="saved-gain">
+                +{formatMoney(gain)}
+              </span>
+            )}
           </div>
           <div className="text-sm mt-2 max-w-[560px]" style={{ color: T.muted }}>
-            ARIA caught <span style={{ color: T.ink, fontWeight: 600 }}>{approvalsCount}</span> lead{approvalsCount === 1 ? '' : 's'} <span style={{ color: T.ink, fontWeight: 600 }}>{brand?.companyName || 'your team'}</span> would have dropped this week.
-            {' '}Approve to send · every tap sends the draft ARIA already wrote.
+            Value of the actions <span style={{ color: T.ink, fontWeight: 600 }}>{brand?.companyName || 'your team'}</span> approved this month.
+            {' '}<span style={{ color: T.ink, fontWeight: 600 }}>{pending}</span> more waiting below — approving one adds its value here.
           </div>
         </div>
         <div className="flex gap-6">
-          <MiniStat label="hours saved" value={savedHours.toFixed(1)} icon={Clock} T={T} testid="saved-hours" />
-          <MiniStat label="drafts written" value={approvalsCount} icon={Zap} T={T} />
+          <MiniStat label="hours saved" value={hours.toFixed(1)} icon={Clock} T={T} testid="saved-hours" />
+          <MiniStat label="actions approved" value={approvedCount} icon={Check} T={T} testid="actions-approved" />
+          <MiniStat label="drafts written" value={draftsWritten} icon={Zap} T={T} testid="drafts-written" />
         </div>
       </div>
     </div>

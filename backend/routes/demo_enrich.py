@@ -26,13 +26,16 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from urllib.parse import urlparse
 
+import secrets
+
 import requests
 from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from deps import db
-from .demo_profile import PROFILE_VERSION, build_profile, generic_profile
+from .demo_profile import PROFILE_VERSION, build_profile, generic_profile, sanitize
 
 router = APIRouter(prefix="/api", tags=["demo-enrich"])
 
@@ -357,3 +360,35 @@ def enrich(domain: str = Query(..., min_length=3, max_length=253)):
         pass
 
     return payload
+
+
+# ─── prospect-edited profiles (shareable via ?profile=<id>) ────────────
+_edits_col = db["demo_profile_edits"]
+
+
+class ProfileEdit(BaseModel):
+    domain: str = Field(..., min_length=3, max_length=253)
+    profile: dict
+
+
+@router.post("/enrich/profile")
+def save_profile_edit(body: ProfileEdit):
+    norm = _normalise_domain(body.domain)
+    if not norm:
+        raise HTTPException(status_code=400, detail="Invalid domain")
+    if len(json.dumps(body.profile)) > 20000:
+        raise HTTPException(status_code=413, detail="Profile too large")
+    name = str(body.profile.get("name") or norm.split(".")[0].title())[:60]
+    clean = sanitize(body.profile, name, norm, source="edited")
+    edit_id = secrets.token_urlsafe(6)
+    _edits_col.insert_one({"_id": edit_id, "domain": norm, "profile": clean,
+                           "created_at": datetime.now(timezone.utc).isoformat()})
+    return {"id": edit_id, "profile": clean}
+
+
+@router.get("/enrich/profile/{edit_id}")
+def get_profile_edit(edit_id: str):
+    doc = _edits_col.find_one({"_id": edit_id[:32]})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return {"id": doc["_id"], "domain": doc["domain"], "profile": doc["profile"]}

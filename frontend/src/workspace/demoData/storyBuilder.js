@@ -29,6 +29,48 @@ function trend(base, drift, spread, rand, n = 30) {
   });
 }
 
+const DAY = 86400000;
+export const fmtDate = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+export const fmtDateY = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const daysAgo = (n) => new Date(Date.now() - n * DAY);
+
+// Daily series for the last 30 days whose values sum exactly to `total`.
+function dailySeries(total, rand) {
+  let w = 1;
+  const raw = Array.from({ length: 30 }, () => { w = w * (1.012 + (rand() - 0.5) * 0.22); return w; });
+  const s = raw.reduce((a, b) => a + b, 0);
+  const vals = raw.map((x) => Math.round((x / s) * total));
+  vals[29] += total - vals.reduce((a, b) => a + b, 0);
+  return vals.map((value, i) => ({ day: fmtDate(daysAgo(29 - i)), value }));
+}
+
+const round = (v, unit) => (unit >= 5000 ? Math.round(v / 1000) * 1000 : Math.round(v));
+
+// One record per named contact; every tab reads from these so the story agrees.
+function buildDeals(p, unit, team, mode) {
+  const c = p.contacts;
+  const b2c = mode === 'b2c';
+  const spec = [
+    { i: 0, stage: b2c ? 'Abandoned cart' : 'Proposal', x: 1.4, days: b2c ? 2 : 12, lastTouch: b2c ? 2 : 8,
+      status: b2c ? 'Cart abandoned' : 'Gone quiet', note: b2c ? 'Left checkout 2 days ago' : 'No reply in 8 days · last 3 emails unopened' },
+    { i: 1, stage: b2c ? 'Bulk enquiry' : 'Demo', x: b2c ? 8 : 1.0, days: b2c ? 1 : 6, lastTouch: 1,
+      status: b2c ? 'Asked about bulk pricing' : 'Demo tomorrow', note: b2c ? 'Possible team / gift order' : 'Demo booked for tomorrow' },
+    { i: 2, stage: b2c ? 'Browsing' : 'Discovery', x: 1.2, days: 3, lastTouch: 0, status: 'High intent',
+      note: b2c ? 'Viewed the same product 3× this week' : 'Pricing page 3× this week' },
+    { i: 5, stage: b2c ? 'New subscriber' : 'New lead', x: 0.9, days: 1, lastTouch: 1, status: b2c ? 'Joined via referral' : 'Trigger event',
+      note: b2c ? 'Referred by an existing customer' : (p.trigger_events[1] || p.trigger_events[0]) },
+    { i: 4, stage: b2c ? 'First order' : 'Closed won', x: 1.1, days: 0, lastTouch: 6, status: b2c ? 'Ordered 6 days ago' : 'Won 6 days ago',
+      note: 'Sourced by an ARIA sequence' },
+    { i: 3, stage: b2c ? 'Repeat customer' : 'Customer', x: b2c ? 3 : 1.2, days: 0, lastTouch: 2,
+      status: b2c ? '2 orders from VIP tier' : 'Renews in 74 days', note: b2c ? 'Lifetime orders: 4' : 'Usage up 40% this quarter' },
+  ];
+  return spec.map((s, k) => ({
+    id: `d${k + 1}`, contact: c[s.i], account: c[s.i].company, stage: s.stage,
+    value: round(unit * s.x, unit), owner: team[s.i === 3 ? 2 : 0].name, daysInStage: s.days,
+    lastTouch: fmtDate(daysAgo(s.lastTouch)), status: s.status, note: s.note,
+  }));
+}
+
 // Channel templates: [name, group, conversions, roas]
 const CHANNELS = {
   b2b: [['LinkedIn Ads', 'Paid', 11, 9], ['Cold Email', 'Outbound', 8, 26], ['Outbound SDR', 'Outbound', 10, 4.2],
@@ -120,9 +162,12 @@ function buildJourney(mode, p, cycle) {
       ['Second location', 'Store', 'Expansion'], ['Testimonial recorded', 'ARIA', 'Advocacy']],
   }[mode];
   const closeIdx = { b2b: 22, b2c: 11, hybrid: 11 }[mode];
+  const offs = rows.map((_, i) => (i <= closeIdx ? Math.round((i / closeIdx) * cycle) : Math.round(cycle + (i - closeIdx) * cycle * 0.6)));
+  const start = daysAgo(offs[offs.length - 1] + 2);
   return rows.map(([name, channel, stage], i) => ({
-    idx: i + 1, name, channel, stage,
-    dayOffset: i <= closeIdx ? Math.round((i / closeIdx) * cycle) : Math.round(cycle + (i - closeIdx) * cycle * 0.6),
+    idx: i + 1, name, channel, stage, dayOffset: offs[i],
+    date: fmtDateY(new Date(start.getTime() + offs[i] * DAY)),
+    isClose: i === closeIdx,
   }));
 }
 
@@ -145,19 +190,25 @@ function buildSankey(mode, channels) {
   return { nodes, links, stageCounts: stages.map((s, i) => ({ stage: s, count: counts[i] })) };
 }
 
-function buildKpis(mode, ch, unit, cycle, dm) {
+function buildKpis(mode, ch, unit, cycle, dm, funnel) {
   const rev = ch.reduce((s, c) => s + c.revenue, 0);
   const spend = ch.reduce((s, c) => s + c.spend, 0);
   const orders = ch.reduce((s, c) => s + c.orders, 0);
   const pct = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(Math.round(x * dm))}%`;
-  if (mode === 'b2b') return [
-    { key: 'arr', label: 'New ARR (Q)', value: money(rev), delta: pct(31), tone: 'up', sub: `${orders} accts` },
-    { key: 'pipeline', label: 'Qualified pipeline', value: money(rev * 3.6), delta: pct(22), tone: 'up', sub: `${Math.round(orders * 3.6)} opps` },
-    { key: 'sql', label: 'SQL rate', value: '38%', delta: `+${Math.round(6 * dm)}pt`, tone: 'up', sub: 'from MQL' },
-    { key: 'cycle', label: 'Cycle length', value: `${cycle}d`, delta: `−${Math.max(1, Math.round(cycle * 0.12))}d`, tone: 'up', sub: 'median' },
-    { key: 'winrate', label: 'Win rate', value: '28%', delta: `+${Math.round(4 * dm)}pt`, tone: 'up', sub: 'closed / touched' },
-    { key: 'acv', label: 'Avg. contract value', value: money(rev / orders), delta: pct(9), tone: 'up', sub: 'ACV' },
-  ];
+  if (mode === 'b2b') {
+    const [mql, sql] = funnel.map((f) => f.count);
+    const sqlRate = Math.round((sql / mql) * 100);
+    const winRate = Math.round((orders / sql) * 100);
+    const openOpps = sql - orders;
+    return [
+      { key: 'arr', label: 'New ARR (Q)', value: money(rev), delta: pct(31), tone: 'up', sub: `${orders} new accounts` },
+      { key: 'pipeline', label: 'Qualified pipeline', value: money(openOpps * unit), delta: pct(22), tone: 'up', sub: `${openOpps} open opps` },
+      { key: 'sql', label: 'SQL rate', value: `${sqlRate}%`, delta: `+${Math.round(6 * dm)}pt`, tone: 'up', sub: `${sql} of ${mql} MQLs` },
+      { key: 'cycle', label: 'Cycle length', value: `${cycle}d`, delta: `−${Math.max(1, Math.round(cycle * 0.12))}d`, tone: 'up', sub: 'median, lead → signed' },
+      { key: 'winrate', label: 'Win rate', value: `${winRate}%`, delta: `+${Math.round(4 * dm)}pt`, tone: 'up', sub: `${orders} won of ${sql} SQLs` },
+      { key: 'acv', label: 'Avg. contract value', value: money(rev / orders), delta: pct(9), tone: 'up', sub: 'ACV' },
+    ];
+  }
   if (mode === 'b2c') return [
     { key: 'revenue', label: 'Revenue (30d)', value: money(rev), delta: pct(18), tone: 'up', sub: 'vs prior 30d' },
     { key: 'aov', label: 'Avg. order value', value: money(rev / orders), delta: pct(3), tone: 'up', sub: 'per order' },
@@ -223,7 +274,14 @@ export function buildStory(rawProfile, mode, scenario = 'default') {
 
   const channels = buildChannels(mode, unit, mul, rand);
   const totalRev = channels.reduce((s, c) => s + c.revenue, 0);
-  const kpis = buildKpis(mode, channels, unit, cycle, dm);
+  const sankey = buildSankey(mode, channels);
+  const kpis = buildKpis(mode, channels, unit, cycle, dm, sankey.stageCounts);
+  const deals = buildDeals(p, unit, p.team, mode);
+  const byContact = (i) => deals.find((d) => d.contact === p.contacts[i]);
+  const dv = { c0: byContact(0).value, c1: byContact(1).value, c2: byContact(2).value, c3: byContact(3).value,
+               c4: byContact(4).value, c5: byContact(5).value };
+  // For B2B the 30-day chart is a third of the quarter's New ARR.
+  const spark30 = mode === 'b2b' ? Math.round(totalRev / 3) : totalRev;
 
   const weights = [0.38, 0.27, 0.21, 0.14];
   const products = p.products.slice(0, 4).map((pr, i) => {
@@ -249,26 +307,34 @@ export function buildStory(rawProfile, mode, scenario = 'default') {
 
   const health = HEALTH[mode];
   const contacts = p.contacts;
+  const approvals = buildApprovals(p, mode, unit, dv);
   const persona = {
     key: mode,
     label: MODE_LABEL[mode],
     brand: { name: p.name, tagline: p.summary, currency: 'USD', ticket: unit },
-    header: { kpis, revenueSpark: trend(totalRev / (mode === 'b2b' ? 90 : 30) * 0.8, 0.012, 0.2, rand) },
-    sankey: buildSankey(mode, channels),
+    header: { kpis, revenueSpark: dailySeries(spark30, rand), revenue30: spark30, totalRev },
+    sankey,
     channels,
     journey: buildJourney(mode, p, cycle),
+    journeyAccount: p.contacts[3],
+    cycle,
     automations,
     automationFlow: { ...flowBase, title: flowNames[0] },
-    revenue: { cohorts: buildCohorts(mode, rand), ltvCurve, products },
+    revenue: { cohorts: buildCohorts(mode, rand), ltvCurve, products, cohortUnit: 'quarter' },
     dataHealth: { overall: Math.round(health.reduce((s, h) => s + h[1], 0) / health.length),
                   dials: health.map(([label, h, sync, note]) => ({ label, health: h, sync, note })) },
   };
 
+  // Impact already banked this month (before this visit); grows only on approval.
+  const impactBase = { money: round(unit * (mode === 'b2c' ? 9 : 0.6), unit), hours: 6.5, approved: 7, drafts: 19 };
+
   return {
     persona,
-    approvals: buildApprovals(p, mode, unit),
-    instinct: buildInstinct(p, mode),
-    askAria: buildAskAria(p, mode, channels, unit),
+    approvals,
+    deals,
+    impactBase,
+    instinct: buildInstinct(p, mode, dv),
+    askAria: buildAskAria(p, mode, channels, unit, dv),
     contacts,
   };
 }
@@ -278,36 +344,38 @@ function signer(p, i) {
   return `— ${first(t.name)}, ${t.role} · ${p.name}`;
 }
 
-function buildApprovals(p, mode, unit) {
-  const [c0, c1, c2, c3] = p.contacts;
+function buildApprovals(p, mode, unit, dv) {
+  const [c0, c1, c2, c3, , c5] = p.contacts;
   const prod = p.products[0]?.name;
   const prod2 = p.products[1]?.name || prod;
   const [pain0, pain1, pain2] = p.pain_points;
   const proof = p.proof_point;
   const ind = p.industry_label.toLowerCase();
   const b2c = mode === 'b2c';
+  const to = (c) => (b2c ? `${c.name} · ${c.company}` : `${c.name} · ${c.role} at ${c.company}`);
   return [
     {
-      id: 'ap1', tag: b2c ? 'VIP outreach' : 'Multi-thread outreach', urgency: 'high',
-      value: `${money(unit * 3)} ${b2c ? 'potential recovery' : 'pipeline'}`,
-      title: b2c ? `Drafted 3 personal notes to lapsed ${prod} customers` : `Drafted intros to 3 ${p.buyer_noun} at accounts showing intent`,
-      why: b2c ? `3 repeat buyers of ${prod} haven't reordered in 45–60 days.` : `${c2.company}, ${p.contacts[4].company} and ${p.contacts[5].company} match your ICP and hit a buying signal this week.`,
-      drafts: [c2, p.contacts[4], p.contacts[5]].map((c, i) => ({
-        to: b2c ? `${c.name} · ${c.company}` : `${c.name} · ${c.role} at ${c.company}`,
-        channel: i === 1 ? 'LinkedIn' : 'Email',
-        subject: i === 1 ? undefined : (b2c ? `${first(c.name)}, something new for you` : `${c.company} — ${pain0}`),
+      id: 'ap1', tag: b2c ? 'High-intent outreach' : 'Multi-thread outreach', urgency: 'high',
+      amount: dv.c2 + dv.c5, hours: 0.8,
+      value: `${money(dv.c2 + dv.c5)} ${b2c ? 'potential orders' : 'pipeline'}`,
+      title: b2c ? `Drafted personal notes to 2 high-intent shoppers` : `Drafted intros to ${p.buyer_noun} at 2 accounts showing intent`,
+      why: b2c ? `${first(c2.name)} viewed ${prod} 3× this week; ${first(c5.name)} just joined via a referral.`
+        : `${c2.company} hit your pricing page 3× this week; ${c5.company} ${p.trigger_events[1] || p.trigger_events[0]}.`,
+      drafts: [c2, c5].map((c, i) => ({
+        to: to(c), channel: i === 1 ? 'LinkedIn' : 'Email',
+        subject: i === 1 ? undefined : (b2c ? `${first(c.name)}, a quick tip on ${prod}` : `${c.company} — ${pain0}`),
         body: b2c
-          ? `Hi ${first(c.name)} — it's been a little while since your last ${prod}. We just released ${prod2}, and since you're one of our regulars, you get early access this week.\n\n${signer(p, 2)}`
+          ? `Hi ${first(c.name)} — saw you looking at ${prod}. Happy to help you pick the right one; most people in your spot also love ${prod2}. Reply here and I'll answer personally.\n\n${signer(p, 2)}`
           : `Hi ${first(c.name)} — teams in ${ind} tell us ${pain0} is the hardest part of the job. ${prod} was built for exactly that; one customer ${proof}.\n\nWorth a 20-minute look? Happy to send a 2-page overview first if that's easier.\n\n${signer(p, 0)}`,
       })),
     },
     {
-      id: 'ap2', tag: b2c ? 'Cold-lead recovery' : 'Deal-risk save', urgency: 'high',
-      value: `${money(unit * (b2c ? 2 : 1.4))} ${b2c ? 'recoverable' : 'at risk'}`,
+      id: 'ap2', tag: b2c ? 'Cart recovery' : 'Deal-risk save', urgency: 'high', amount: dv.c0, hours: 0.5,
+      value: `${money(dv.c0)} ${b2c ? 'recoverable' : 'at risk'}`,
       title: b2c ? `${first(c0.name)} left ${prod2} in the cart — drafted a nudge` : `${c0.name} at ${c0.company} went quiet — drafted a re-engage`,
-      why: b2c ? `High-value cart abandoned 2 days ago. First-time customer.` : `Proposal for ${prod} sent 12 days ago. No reply from ${first(c0.name)} in 8 days.`,
+      why: b2c ? `Cart abandoned 2 days ago. First-time customer.` : `Proposal for ${prod} sent 12 days ago. No reply from ${first(c0.name)} in 8 days.`,
       drafts: [{
-        to: b2c ? `${c0.name} · ${c0.company}` : `${c0.name} · ${c0.role} at ${c0.company}`, channel: 'Email',
+        to: to(c0), channel: 'Email',
         subject: b2c ? `We saved your ${prod2}` : `${first(c0.name)} — anything I can unblock?`,
         body: b2c
           ? `Hi ${first(c0.name)} — your ${prod2} is still waiting. We've held it for 48 hours, and shipping is on us if you check out today.\n\n${signer(p, 2)}`
@@ -315,68 +383,66 @@ function buildApprovals(p, mode, unit) {
       }],
     },
     {
-      id: 'ap3', tag: b2c ? 'Back-in-stock' : 'Call prep', urgency: 'medium',
-      value: b2c ? `${money(unit * 40)} est. in 24h` : `${money(unit)} opportunity`,
-      title: b2c ? `${prod} back in stock — one email to 82 waitlisted customers` : `Brief ready for tomorrow's demo with ${c1.company}`,
-      why: b2c ? `82 people asked to be notified.` : `${c1.name} (${c1.role}) attending. Priorities: ${pain1}; ${pain2}.`,
+      id: 'ap3', tag: b2c ? 'Bulk enquiry' : 'Call prep', urgency: 'medium', amount: dv.c1, hours: 1.2,
+      value: `${money(dv.c1)} ${b2c ? 'order' : 'opportunity'}`,
+      title: b2c ? `${first(c1.name)} asked about bulk pricing — drafted a reply` : `Brief ready for tomorrow's demo with ${c1.company}`,
+      why: b2c ? `Possible team or gift order for ${prod}.` : `${c1.name} (${c1.role}) attending. Priorities: ${pain1}; ${pain2}.`,
       drafts: [{
-        to: b2c ? '82 waitlisted customers' : `Internal brief · ${c1.company}`, channel: b2c ? 'Email · bulk' : 'Internal',
-        subject: b2c ? `${prod} is back — yours is reserved` : undefined,
+        to: b2c ? to(c1) : `Internal brief · ${c1.company}`, channel: b2c ? 'Email' : 'Internal',
+        subject: b2c ? `Bulk pricing for ${prod}` : undefined,
         body: b2c
-          ? `You asked us to tell you first: ${prod} is back. Because you were on the list, one is reserved for you until 9pm tonight.\n\n${signer(p, 2)}`
+          ? `Hi ${first(c1.name)} — thanks for asking! For 10+ units of ${prod} we can do 15% off and a single delivery date. Want me to put a quote together?\n\n${signer(p, 2)}`
           : `Attending: ${c1.name} (${c1.role})\nPriorities: ${pain1} · ${pain2}\nContext: they evaluated ${p.competitor_types[0]} last year and didn't roll it out.\nShow: ${prod} → ${prod2}, tied to their ${pain1}.\nOpener: "What would have needed to be true for the last evaluation to work?"`,
       }],
     },
     {
-      id: 'ap4', tag: b2c ? 'Retention' : 'Renewal', urgency: 'low',
-      value: b2c ? 'Loyalty · repeat' : `${money(unit * 1.2)} renewal`,
-      title: b2c ? `12 VIP customers hit their anniversary — drafted a thank-you` : `${c3.company} renews in 74 days — drafted the pre-conversation`,
-      why: b2c ? `Each has bought ${prod} 3+ times.` : `${c3.name} (${c3.role}) usage up 40% this quarter — good moment for expansion.`,
+      id: 'ap4', tag: b2c ? 'Loyalty' : 'Renewal', urgency: 'low', amount: dv.c3, hours: 0.6,
+      value: `${money(dv.c3)} ${b2c ? 'lifetime value' : 'renewal'}`,
+      title: b2c ? `${first(c3.name)} is 2 orders from VIP — drafted a thank-you` : `${c3.company} renews in 74 days — drafted the pre-conversation`,
+      why: b2c ? `4 orders so far, most recently ${prod}.` : `${c3.name} (${c3.role}) — usage up 40% this quarter, good moment for expansion.`,
       drafts: [{
-        to: b2c ? '12 VIP customers' : `${c3.name} · ${c3.role} at ${c3.company}`, channel: 'Email',
-        subject: b2c ? 'A year with us — thank you' : `${c3.company} — planning the next 12 months`,
+        to: to(c3), channel: 'Email',
+        subject: b2c ? 'A small thank-you from us' : `${c3.company} — planning the next 12 months`,
         body: b2c
-          ? `A year ago you placed your first order with us. A small thank-you is on its way — no strings.\n\n${signer(p, 2)}`
+          ? `Hi ${first(c3.name)} — you've been with us for 4 orders now, so a small thank-you is on its way. No strings.\n\n${signer(p, 2)}`
           : `Hi ${first(c3.name)} — 74 days out from renewal, so we can plan rather than react. Your team's usage of ${prod} is up 40%; I'd love to show what ${prod2} could add. 20 minutes, or a one-pager?\n\n${signer(p, 2)}`,
       }],
     },
   ];
 }
 
-function buildInstinct(p, mode) {
+function buildInstinct(p, mode, dv) {
   const [c0, c1, c2, c3, c4, c5] = p.contacts;
   const prod = p.products[0]?.name;
+  const prod2 = p.products[1]?.name || prod;
   const b2c = mode === 'b2c';
   const t = p.trigger_events;
   return [
     { kind: 'intent', weight: 94, cta: 'Open account brief', title: b2c ? `${first(c2.name)} viewed ${prod} 3× this week` : `${c2.company} visited your pricing page 3× this week`,
       body: b2c ? `Returning visitor from ${c2.company}; added to wishlist yesterday.` : `${c2.name} (${c2.role}) opened pricing twice and shared it internally.`,
-      why: ['3 pricing visits in 7 days', 'Internal share detected', 'ICP fit: strong'] },
-    { kind: 'hiring', weight: 87, cta: 'Draft intro', title: b2c ? `${first(c4.name)} joined your email list from a referral` : `${c4.company} ${t[0]}`,
-      body: b2c ? `Referred by an existing customer — referral buyers convert 2× higher.` : `Matches the moment ${p.buyer_noun} start evaluating ${prod}.`,
-      why: ['Trigger event matched', 'Account in ICP', 'No open opportunity yet'] },
+      why: [['Pricing / product views', 40], ['Internal share or wishlist', 30], ['ICP fit', 24]] },
+    { kind: 'hiring', weight: 87, cta: 'Draft intro', title: b2c ? `${first(c5.name)} joined your list from a referral` : `${c5.company} ${t[1] || t[0]}`,
+      body: b2c ? `Referred by ${first(c3.name)} — referral buyers convert 2× higher.` : `Matches the moment ${p.buyer_noun} start evaluating ${prod}. No open deal yet.`,
+      why: [['Trigger event matched', 45], ['Account in ICP', 30], ['No open opportunity', 12]] },
     { kind: 'competitor', weight: 76, cta: 'Update positioning', title: `${p.competitor_types[0]} came up in 2 recent conversations`,
-      body: `Both mentioned ${p.pain_points[1]}. Worth sharpening your comparison this week.`, why: ['Mentioned on 2 calls', 'Both in late stage'] },
-    { kind: 'cold', weight: 88, cta: 'Draft nudge', title: b2c ? `${first(c0.name)} abandoned a high-value cart` : `${c0.name} at ${c0.company} went silent 8 days ago`,
-      body: b2c ? `Cart includes ${p.products[1]?.name || prod}. First-time customer.` : `Proposal stage. Last 3 emails unopened.`,
-      why: ['No reply in 8 days', 'Last 3 emails unopened', 'Deal in Proposal'] },
-    { kind: 'success', weight: 95, cta: 'See attribution', title: b2c ? `Win-back flow recovered 14 orders this week` : `${c4.company} closed — sourced from an ARIA sequence`,
-      body: `ARIA-drafted outreach out-performed your prior 90-day median 2.3×.`, why: ['Attributed touches: 4', 'First touch: ARIA sequence'] },
+      body: `Both mentioned ${p.pain_points[1]}. Worth sharpening your comparison this week.`, why: [['Mentioned on 2 calls', 46], ['Both in late stage', 30]] },
+    { kind: 'cold', weight: 88, cta: 'Draft nudge', title: b2c ? `${first(c0.name)} abandoned a ${money(dv.c0)} cart` : `${c0.name} at ${c0.company} went silent 8 days ago`,
+      body: b2c ? `Cart includes ${prod2}. First-time customer.` : `${money(dv.c0)} proposal. Last 3 emails unopened.`,
+      why: [['No reply in 8 days', 40], ['Last 3 emails unopened', 30], ['Deal value above median', 18]] },
+    { kind: 'success', weight: 95, cta: 'See attribution', title: b2c ? `${first(c4.name)} placed a first order — from an ARIA email` : `${c4.company} closed (${money(dv.c4)}) — sourced from an ARIA sequence`,
+      body: `First touch was an ARIA-drafted message 6 days before the ${b2c ? 'order' : 'signature'}.`, why: [['Attributed touches: 4', 55], ['First touch: ARIA sequence', 40]] },
     { kind: 'signal', weight: 90, cta: 'Open brief', title: `Search interest in "${p.industry_label.toLowerCase()}" up 23% this week`,
-      body: `Your brand appears alongside the term 41% more than last month.`, why: ['Search volume +23%', 'Brand co-mentions +41%'] },
-    { kind: 'intent', weight: 84, cta: 'Prep for demo', title: b2c ? `${first(c1.name)} asked about bulk pricing` : `${c1.name} confirmed tomorrow's ${prod} demo`,
+      body: `Your brand appears alongside the term 41% more than last month.`, why: [['Search volume +23%', 50], ['Brand co-mentions +41%', 40]] },
+    { kind: 'intent', weight: 84, cta: b2c ? 'Draft reply' : 'Prep for demo', title: b2c ? `${first(c1.name)} asked about bulk pricing` : `${c1.name} confirmed tomorrow's ${prod} demo`,
       body: b2c ? `Possible gift or team order — worth a personal reply.` : `${c1.company} is adding a second stakeholder to the call.`,
-      why: ['Meeting accepted', 'New attendee added'] },
-    { kind: 'signal', weight: 82, cta: 'Draft renewal note', title: b2c ? `${first(c3.name)} is 2 purchases from VIP tier` : `${c3.company} usage up 40% this quarter`,
-      body: b2c ? `A small nudge now usually lands the third order.` : `Renewal in 74 days — expansion opportunity on ${p.products[1]?.name || prod}.`,
-      why: ['Usage trend +40%', 'Renewal window < 90 days'] },
-    { kind: 'hiring', weight: 79, cta: 'Draft intro', title: b2c ? `${first(c5.name)} left a 5-star review` : `${c5.company} ${t[1] || t[0]}`,
-      body: b2c ? `Great candidate for the referral programme.` : `New budget cycle likely — ${p.personas[0]} is the right first contact.`,
-      why: ['Trigger event matched', 'Persona identified'] },
+      why: [['Meeting accepted / enquiry sent', 50], ['New stakeholder', 34]] },
+    { kind: 'signal', weight: 82, cta: b2c ? 'Draft thank-you' : 'Draft renewal note', title: b2c ? `${first(c3.name)} is 2 orders from VIP tier` : `${c3.company} usage up 40% this quarter`,
+      body: b2c ? `A small nudge now usually lands the next order.` : `Renewal in 74 days — expansion opportunity on ${prod2}.`,
+      why: [['Usage / order trend', 48], ['Renewal or VIP window', 34]] },
   ];
 }
 
-function buildAskAria(p, mode, channels, unit) {
+function buildAskAria(p, mode, channels, unit, dv) {
   const paid = channels.filter((c) => c.spend > 0);
   const worst = [...paid].sort((a, b) => b.cac - a.cac)[0];
   const best = [...paid].sort((a, b) => a.cac - b.cac)[0];
@@ -384,30 +450,32 @@ function buildAskAria(p, mode, channels, unit) {
   const c0 = p.contacts[0], c3 = p.contacts[3];
   const prod = p.products[0]?.name, prod2 = p.products[1]?.name || prod;
   const lead = signer(p, 1);
+  const upside = worst.spend * 0.3 * best.roas;
   return {
     channel_waste: {
       headline: `${worst.name} costs ${ratio}× more per customer than ${best.name}`,
       bullets: [`${worst.name}: ${money(worst.spend)} spend, CAC ${money(worst.cac)}.`, `${best.name}: CAC ${money(best.cac)} at ${best.roas}x ROAS.`,
-                `Moving 30% of ${worst.name} budget to ${best.name} projects ~${money(worst.spend * 0.3 * best.roas)} more revenue at the same spend.`],
-      action: { tag: 'Budget shift', urgency: 'high', value: `~${money(worst.spend * 0.3 * best.roas)} upside`, title: `Shift 30% of ${worst.name} budget to ${best.name}`,
+                `Moving 30% of ${worst.name} budget to ${best.name} projects ~${money(upside)} more revenue at the same spend.`],
+      action: { tag: 'Budget shift', urgency: 'high', amount: Math.round(upside), hours: 0.3, value: `~${money(upside)} upside`, title: `Shift 30% of ${worst.name} budget to ${best.name}`,
         why: `CAC gap of ${ratio}× between the two channels.`,
         drafts: [{ to: 'Marketing lead', channel: 'Email', subject: 'Budget shift proposal',
           body: `${worst.name} CAC is ${money(worst.cac)} vs ${money(best.cac)} on ${best.name}. Proposal: move 30% of ${worst.name} spend this month and review in 30 days.\n\n${lead}` }] },
     },
     call_today: {
-      headline: mode === 'b2c' ? `Reach out to ${c0.name} today — high-value cart at risk` : `Call ${c0.name} at ${c0.company} today — deal is going cold`,
+      headline: mode === 'b2c' ? `Reach out to ${c0.name} today — ${money(dv.c0)} cart at risk` : `Call ${c0.name} at ${c0.company} today — ${money(dv.c0)} deal is going cold`,
       bullets: mode === 'b2c' ? [`Cart includes ${prod2}.`, 'Abandoned 2 days ago, first-time buyer.', 'A personal note recovers ~30% of these.']
         : [`${prod} proposal sent 12 days ago.`, `No reply from ${first(c0.name)} in 8 days; last 3 emails unopened.`, 'Likely a priority or approval issue, not price — go direct.'],
-      action: { tag: 'Deal-risk save', urgency: 'high', value: `${money(unit * 1.4)} at risk`, title: `Direct outreach to ${c0.name}`,
-        why: 'Silent 8 days · last 3 emails unopened.',
+      action: { tag: mode === 'b2c' ? 'Cart recovery' : 'Deal-risk save', urgency: 'high', amount: dv.c0, hours: 0.3, value: `${money(dv.c0)} at risk`, title: `Direct outreach to ${c0.name}`,
+        why: mode === 'b2c' ? 'Cart abandoned 2 days ago.' : 'Silent 8 days · last 3 emails unopened.',
         drafts: [{ to: `${c0.name} · ${c0.role} at ${c0.company}`, channel: 'Email', subject: `${first(c0.name)} — quick check-in`,
-          body: `Hi ${first(c0.name)} — is there anything blocking the ${prod} decision I can help with this week? If timing changed, that's fine too.\n\n${signer(p, 0)}` }] },
+          body: `Hi ${first(c0.name)} — is there anything blocking the ${mode === 'b2c' ? prod2 : prod} decision I can help with this week? If timing changed, that's fine too.\n\n${signer(p, 0)}` }] },
     },
     ltv_lever: {
       headline: mode === 'b2c' ? `Second purchase of ${prod2} is your biggest LTV lever` : `Expanding ${c3.company} onto ${prod2} is your biggest LTV lever`,
-      bullets: mode === 'b2c' ? ['Customers who buy twice in 60 days are 3× more likely to subscribe.', `Only 38% reach a second order today.`, 'A day-21 reorder nudge adds ~+$30 LTV per customer.']
-        : [`${c3.company} usage up 40%; renewal in 74 days.`, 'Accounts that expand before renewal retain at 96% vs 81%.', `Adds ~${money(unit * 0.5)} ARR with no new acquisition spend.`],
-      action: { tag: mode === 'b2c' ? 'Retention' : 'Expansion', urgency: 'medium', value: mode === 'b2c' ? '+$30 LTV / customer' : `+${money(unit * 0.5)} ARR`,
+      bullets: mode === 'b2c' ? ['Customers who buy twice in 60 days are 3× more likely to subscribe.', `Only 38% reach a second order today.`, `A day-21 reorder nudge adds ~${money(unit * 0.25)} LTV per customer.`]
+        : [`${c3.company} (${money(dv.c3)} ARR) usage up 40%; renewal in 74 days.`, 'Accounts that expand before renewal retain at 96% vs 81%.', `Adds ~${money(dv.c3 * 0.5)} ARR with no new acquisition spend.`],
+      action: { tag: mode === 'b2c' ? 'Retention' : 'Expansion', urgency: 'medium', amount: mode === 'b2c' ? Math.round(unit * 0.25 * 40) : Math.round(dv.c3 * 0.5), hours: 0.4,
+        value: mode === 'b2c' ? `+${money(unit * 0.25)} LTV / customer` : `+${money(dv.c3 * 0.5)} ARR`,
         title: mode === 'b2c' ? 'Turn on day-21 reorder nudge' : `Propose ${prod2} to ${c3.company}`, why: p.pain_points[2],
         drafts: [{ to: mode === 'b2c' ? 'Lifecycle team' : `${c3.name} · ${c3.role}`, channel: 'Email',
           body: mode === 'b2c' ? `Let's switch on the day-21 reorder nudge for every first-time buyer of ${prod}.\n\n${lead}`
