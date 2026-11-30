@@ -32,6 +32,7 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from deps import db
+from .demo_profile import PROFILE_VERSION, build_profile, generic_profile
 
 router = APIRouter(prefix="/api", tags=["demo-enrich"])
 
@@ -40,7 +41,7 @@ _enrich_col = db["demo_enrichment"]
 _TIMEOUT       = 3.0
 _MAX_BYTES     = 512 * 1024
 _UA            = "AriaDemoBot/1.0 (+https://aria.emergentagent.com)"
-_CACHE_HOURS   = 24
+_CACHE_HOURS   = 24 * 30
 _KW_STOP       = set(
     "the a an and or but of for to in on with by from at as is are be we you our your "
     "this that these those it its their they them who whom what which when where why how "
@@ -206,6 +207,13 @@ def _clean_tagline(desc: Optional[str], title: Optional[str]) -> Optional[str]:
     return text[:140] or None
 
 
+def _mode_hint(keywords: list[str]) -> Optional[str]:
+    kw = " ".join(keywords or [])
+    if any(w in kw for w in ("shop", "cart", "skincare", "fashion", "store", "beauty", "apparel")):
+        return "b2c"
+    return "b2b"
+
+
 def _fallback(domain: str) -> dict:
     name = _title_case_from_domain(domain)
     return {
@@ -234,7 +242,8 @@ def enrich(domain: str = Query(..., min_length=3, max_length=253)):
     # ── cache hit? ───────────────────────────────────────────────────
     try:
         cached = _enrich_col.find_one({"_id": norm})
-        if cached:
+        if cached and (cached.get("profile") or {}).get("version") == PROFILE_VERSION \
+                and (cached.get("profile") or {}).get("source") == "llm":
             fetched = cached.get("fetchedAt")
             if fetched:
                 try:
@@ -250,7 +259,10 @@ def enrich(domain: str = Query(..., min_length=3, max_length=253)):
 
     # ── fresh fetch (SSRF-guarded, capped, timed out) ────────────────
     if not _is_public_host(norm):
-        return _fallback(norm)
+        out = _fallback(norm)
+        out["profile"] = build_profile(out["companyName"], norm, None, None, None) \
+            or generic_profile(out["companyName"], norm)
+        return out
 
     html = ""
     resolved_url = f"https://{norm}"
@@ -318,6 +330,21 @@ def enrich(domain: str = Query(..., min_length=3, max_length=253)):
         "cached":       False,
         "fetchedAt":    datetime.now(timezone.utc).isoformat(),
     }
+
+    # iter178 — attach a company profile (LLM) so the demo can generate
+    # company-specific drafts, signals, products, personas. Never fatal.
+    try:
+        profile = build_profile(
+            company_name=company_name,
+            domain=norm,
+            title=meta.get("title"),
+            description=meta.get("description"),
+            body_text=re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(
+                r"<(script|style)[^>]*>.*?</\1>", " ", html or "", flags=re.S | re.I)))[:6000],
+        )
+    except Exception:
+        profile = None
+    payload["profile"] = profile or generic_profile(company_name, norm, _mode_hint(keywords))
 
     # ── best-effort cache write ─────────────────────────────────────
     try:

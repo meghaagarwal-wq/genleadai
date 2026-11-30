@@ -12,13 +12,13 @@ import React, { useState } from 'react';
 import { Sparkles, MessageSquare, Plus, Check, X, ChevronRight } from 'lucide-react';
 import { ASK_ARIA_QUESTIONS, askAria } from '../../demoData/askAriaQA';
 
-export default function AskAriaBar({ mode, onAddAction, T }) {
+export default function AskAriaBar({ mode, onAddAction, T, overrideQA }) {
   const [open, setOpen] = useState(false);
   const [reply, setReply] = useState(null);       // { question, ...answer }
   const [added, setAdded] = useState(false);
 
   const ask = (q) => {
-    const answer = askAria(q.id, mode);
+    const answer = (overrideQA && overrideQA[q.id]) || askAria(q.id, mode);
     if (!answer) return;
     setReply({ question: q.label, ...answer });
     setAdded(false);

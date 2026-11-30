@@ -1319,3 +1319,9 @@ panel with Google Ads / Apollo / Serper / Website Pixel cards.
 - Iter 69 — Saleshandy + Lemlist pull-based lead import.
 - Iter 68 — Workspace-scoped `/api/users`, simplified 5-section Dashboard,
   fake leads removed from `/api/insights/founder-command-center`.
+
+## iter178 — /aria-demo personalisation rebuild, Group 1 (A1–A3) — Nov 2026
+- backend/routes/demo_profile.py: GPT-4.1 company profile (business model, products+prices, personas, 6 buyer contacts at accounts, internal team signers, pains, competitors, triggers, automation flows, ACV, cycle). Version-keyed, cached 30d in `demo_enrichment`. Generic industry profile fallback (never another company's sample).
+- frontend/src/workspace/demoData/storyBuilder.js: buildStory(profile, mode, scenario) generates persona (KPIs, channels, sankey, journey, automations, products, cohorts on last 6 quarters, data health), approvals, instinct signals, Ask ARIA answers.
+- Mode auto-selects from profile; other modes labelled "Preview as X"; "Personalised from <domain>" chip with summary; loading state instead of sample flash; overlay waits for profile.
+- Verified: spatiotech.ai (B2B), allbirds.com (B2C), thoughtbot.com (B2B services) — zero banned words across all tabs and preview modes.

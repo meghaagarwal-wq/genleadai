@@ -31,6 +31,7 @@ import { PERSONAS, PERSONA_ORDER, AUTOMATION_FLOWS } from '../demoData/mockPerso
 import {
   APPROVALS, INSTINCT_TEMPLATES, inferModeFromKeywords, inferICPFromKeywords,
 } from '../demoData/liveContent';
+import { buildStory, money, genericProfile } from '../demoData/storyBuilder';
 import PersonalizationOverlay from './demo/PersonalizationOverlay';
 import CommandCenterScreen  from './demo/CommandCenterScreen';
 import InstinctFeedScreen   from './demo/InstinctFeedScreen';
@@ -203,7 +204,7 @@ export default function UniversalDemoDashboard() {
     if (enrichment?.source === 'sample' && enrichment?.domain === companyParam) return;
     let cancelled = false;
     const ctrl = new AbortController();
-    const timeout = setTimeout(() => ctrl.abort(), 4000);
+    const timeout = setTimeout(() => ctrl.abort(), 25000);
     fetch(`${apiUrl}/api/enrich?domain=${encodeURIComponent(companyParam)}`, { signal: ctrl.signal })
       .then((r) => r.json())
       .then((data) => { if (!cancelled) setEnrichment(data); })
@@ -211,51 +212,58 @@ export default function UniversalDemoDashboard() {
         if (cancelled) return;
         const clean = companyParam.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0].toLowerCase();
         const root = clean.split('.')[0].replace(/-/g, ' ');
+        const name = root.replace(/\b\w/g, (c) => c.toUpperCase()) || 'Your Company';
         setEnrichment({
           domain: clean,
-          companyName: root.replace(/\b\w/g, (c) => c.toUpperCase()) || 'Your Company',
+          companyName: name,
           tagline: null,
           logoUrl: `https://www.google.com/s2/favicons?domain=${clean}&sz=128`,
           keywords: [],
           source: 'fallback',
+          profile: genericProfile(clean, name),
         });
       })
       .finally(() => clearTimeout(timeout));
     return () => { cancelled = true; ctrl.abort(); clearTimeout(timeout); };
   }, [companyParam, apiUrl]);
 
-  // On enrichment, auto-infer mode from keywords if user hasn't set one via URL.
+  // Auto-select mode from the company profile so the toggle always matches the data.
   useEffect(() => {
     if (!enrichment || params.get('mode')) return;
-    const inferred = inferModeFromKeywords(enrichment.keywords);
-    if (inferred && inferred !== mode) setMode(inferred);
+    const inferred = enrichment.profile?.business_model || inferModeFromKeywords(enrichment.keywords);
+    if (inferred) setMode(inferred);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enrichment]);
 
-  // Compose brand: enrichment → URL overrides → persona defaults
+  const profile = enrichment?.profile || null;
+  const profileLoading = !!companyParam && !enrichment;
+
   const brand = useMemo(() => {
     const p = PERSONAS[mode].brand;
     return {
-      companyName: enrichment?.companyName || brandOverride   || p.name,
-      tagline:     enrichment?.tagline     || taglineOverride || p.tagline,
+      companyName: profile?.name || enrichment?.companyName || brandOverride   || p.name,
+      tagline:     profile?.summary || enrichment?.tagline || taglineOverride || p.tagline,
       logoUrl:     enrichment?.logoUrl     || null,
       inferredICP: enrichment ? inferICPFromKeywords(enrichment.keywords, mode) : null,
     };
-  }, [enrichment, brandOverride, taglineOverride, mode]);
+  }, [enrichment, profile, brandOverride, taglineOverride, mode]);
 
-  // Compose persona: base → scenario → brand overlay
+  // Everything company-specific is generated from the profile in one place.
+  const story = useMemo(
+    () => (profile ? buildStory(profile, mode, scenario) : null),
+    [profile, mode, scenario]
+  );
+
   const persona = useMemo(() => {
-    const base = PERSONAS[mode];
-    const scen = applyScenario(base, scenario);
-    return {
-      ...scen,
-      brand: { ...scen.brand, name: brand.companyName, tagline: brand.tagline },
-    };
-  }, [mode, scenario, brand]);
+    if (story) return story.persona;
+    const scen = applyScenario(PERSONAS[mode], scenario);
+    return { ...scen, brand: { ...scen.brand, name: brand.companyName, tagline: brand.tagline } };
+  }, [story, mode, scenario, brand]);
 
-  // ── Approvals state + live saved counter ──────────────────────────
   const [approvals, setApprovals] = useState(() => APPROVALS[initialMode] || []);
-  useEffect(() => { setApprovals(APPROVALS[mode] || []); }, [mode]);
+  useEffect(() => {
+    setApprovals(story ? story.approvals : (APPROVALS[mode] || []));
+  }, [mode, story]);
   const [savedMoney, setSavedMoney] = useState(() => randomBase(2400, 8200));
   const [savedHours, setSavedHours] = useState(() => randomBase(6.4, 18.2));
   // Slow ambient increment so the tile feels alive
@@ -475,12 +483,17 @@ export default function UniversalDemoDashboard() {
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
         apiUrl={apiUrl}
+        profile={profile}
+        loading={profileLoading}
       />
       <TabBar tab={tab} setTab={setTab} />
+      {profileLoading ? (
+        <PersonalisingState domain={companyParam} />
+      ) : (
       <main ref={captureRef} className="max-w-[1400px] mx-auto px-6 pb-16">
         {tab === 'command'    && (
           <>
-            <div className="pt-6"><AskAriaBar mode={mode} onAddAction={handleAddAction} T={T} /></div>
+            <div className="pt-6"><AskAriaBar mode={mode} onAddAction={handleAddAction} T={T} overrideQA={story?.askAria} /></div>
             <CommandCenterScreen
               persona={persona}
               approvals={approvals}
@@ -494,7 +507,7 @@ export default function UniversalDemoDashboard() {
         )}
         {tab === 'instinct'   && (
           <InstinctFeedScreen
-            templates={INSTINCT_TEMPLATES[mode] || INSTINCT_TEMPLATES.b2c}
+            templates={story?.instinct || INSTINCT_TEMPLATES[mode] || INSTINCT_TEMPLATES.b2c}
             brand={brand}
             mode={mode}
             onNewCard={handleNewSignal}
@@ -508,6 +521,22 @@ export default function UniversalDemoDashboard() {
         {tab === 'revenue'    && <RevenueScreen persona={persona} />}
         {tab === 'health'     && <HealthScreen persona={persona} />}
       </main>
+      )}
+    </div>
+  );
+}
+
+function PersonalisingState({ domain }) {
+  return (
+    <div className="max-w-[1400px] mx-auto px-6 py-24 flex flex-col items-center text-center" data-testid="personalising-state">
+      <div className="w-10 h-10 rounded-full border-2 animate-spin mb-5"
+        style={{ borderColor: T.line, borderTopColor: T.accent }} />
+      <div className="text-lg font-semibold" style={{ fontFamily: T.fontDisplay, color: T.ink }}>
+        Building ARIA around {domain}
+      </div>
+      <div className="text-sm mt-2" style={{ color: T.muted }}>
+        Reading the website, products and likely buyers · sample data
+      </div>
     </div>
   );
 }
@@ -515,7 +544,7 @@ export default function UniversalDemoDashboard() {
 // ─────────────────────────────────────────────────────────────────
 // Top bar — brand + Industry Mode pill + Scenario + Export PDF
 // ─────────────────────────────────────────────────────────────────
-function TopBar({ mode, setMode, scenario, setScenario, brand, onExport, exporting, onPersonalise, onCopyLink, linkCopied, onBook, theme, onToggleTheme, apiUrl }) {
+function TopBar({ mode, setMode, scenario, setScenario, brand, onExport, exporting, onPersonalise, onCopyLink, linkCopied, onBook, theme, onToggleTheme, apiUrl, profile, loading }) {
   const today = new Date().toLocaleDateString('en-US', {
     weekday: 'long', month: 'long', day: 'numeric',
   });
@@ -565,11 +594,12 @@ function TopBar({ mode, setMode, scenario, setScenario, brand, onExport, exporti
           >
             <Edit2 size={10} /> Personalise
           </button>
+          {profile && <PersonalisedChip profile={profile} />}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           <ScenarioPicker scenario={scenario} setScenario={setScenario} />
-          <IndustryModePill mode={mode} setMode={setMode} />
+          {!loading && <IndustryModePill mode={mode} setMode={setMode} nativeMode={profile?.business_model} />}
           <button
             onClick={onToggleTheme}
             data-testid="theme-toggle"
@@ -685,7 +715,41 @@ function ScenarioPicker({ scenario, setScenario }) {
   );
 }
 
-function IndustryModePill({ mode, setMode }) {
+function PersonalisedChip({ profile }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative hidden sm:block" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        data-testid="personalised-chip"
+        className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full"
+        style={{ background: T.card, color: T.muted, border: `1px solid ${T.line}`, fontWeight: 600 }}
+      >
+        <Sparkles size={10} style={{ color: T.accent }} /> Personalised from {profile.domain}
+      </button>
+      {open && (
+        <div
+          className="absolute left-0 top-full mt-2 w-[320px] rounded-xl p-4 z-50 text-xs space-y-2"
+          style={{ background: T.card, border: `1px solid ${T.line}`, boxShadow: '0 12px 32px rgba(0,0,0,0.18)', color: T.ink }}
+          data-testid="personalised-chip-summary"
+        >
+          <div className="font-semibold text-sm">{profile.name}</div>
+          <div style={{ color: T.muted }}>{profile.summary}</div>
+          <div><span style={{ color: T.muted }}>Industry · </span>{profile.industry_label} · {profile.business_model.toUpperCase()}</div>
+          <div><span style={{ color: T.muted }}>Products · </span>{profile.products.map((p) => p.name).join(', ')}</div>
+          <div><span style={{ color: T.muted }}>Buyers · </span>{profile.personas.join(', ')}</div>
+          <div><span style={{ color: T.muted }}>Typical deal · </span>{money(profile.acv)} · {profile.cycle_days}-day cycle</div>
+          <div><span style={{ color: T.muted }}>Pains · </span>{profile.pain_points.join('; ')}</div>
+          <div className="pt-1" style={{ color: T.muted }}>
+            {profile.source === 'llm' ? 'Summarised from the public website.' : 'Website unavailable — generic industry profile.'} All figures are sample data.
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function IndustryModePill({ mode, setMode, nativeMode }) {
   return (
     <div
       className="inline-flex items-center rounded-full p-1"
@@ -713,7 +777,7 @@ function IndustryModePill({ mode, setMode }) {
               fontWeight: active ? 600 : 500,
             }}
           >
-            {PERSONAS[k].label}
+            {nativeMode && k !== nativeMode ? `Preview as ${PERSONAS[k].label}` : PERSONAS[k].label}
           </button>
         );
       })}
@@ -1084,7 +1148,7 @@ function JourneyScreen({ persona }) {
 // Screen 4 — Automation
 // ─────────────────────────────────────────────────────────────────
 function AutomationScreen({ persona }) {
-  const flow = AUTOMATION_FLOWS[persona.key];
+  const flow = persona.automationFlow || AUTOMATION_FLOWS[persona.key];
 
   return (
     <div className="pt-6 space-y-6" data-testid="screen-automation">

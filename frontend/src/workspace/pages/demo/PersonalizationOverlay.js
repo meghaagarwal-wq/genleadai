@@ -11,6 +11,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles, ArrowRight, Loader2, Globe, CheckCircle2, X } from 'lucide-react';
 import { SAMPLE_COMPANIES } from '../../demoData/liveContent';
+import { genericProfile } from '../../demoData/storyBuilder';
 
 const SCAN_STEPS = [
   'Reading your site…',
@@ -49,27 +50,20 @@ export default function PersonalizationOverlay({ open, onCancel, onComplete, api
       const idx = Math.min(SCAN_STEPS.length - 1, Math.floor(elapsed / perStep));
       setStepIdx(idx);
       if (elapsed >= totalMs) {
-        // Animation done — release control on next microtask.
-        finalise();
+        // Animation done — wait for the profile (bounded by the 25s abort).
+        fetchDone.finally(finalise);
       } else {
         requestAnimationFrame(tick);
       }
     };
-    requestAnimationFrame(tick);
-
-    // Fire enrichment in parallel — 4s hard timeout, graceful fallback.
     const ctrl = new AbortController();
-    const timeout = setTimeout(() => ctrl.abort(), 4000);
-    try {
-      const res = await fetch(`${apiUrl}/api/enrich?domain=${encodeURIComponent(rawDomain)}`, {
-        signal: ctrl.signal,
-      });
-      enrichmentRef.current = await res.json();
-    } catch (e) {
-      enrichmentRef.current = null; // triggers domain-only fallback below
-    } finally {
-      clearTimeout(timeout);
-    }
+    const timeout = setTimeout(() => ctrl.abort(), 25000);
+    const fetchDone = fetch(`${apiUrl}/api/enrich?domain=${encodeURIComponent(rawDomain)}`, { signal: ctrl.signal })
+      .then((res) => res.json())
+      .then((data) => { enrichmentRef.current = data; })
+      .catch(() => { enrichmentRef.current = null; })
+      .finally(() => clearTimeout(timeout));
+    requestAnimationFrame(tick);
   }
 
   // Sample click — skip live enrichment and play the scan with preset data.
@@ -121,6 +115,7 @@ export default function PersonalizationOverlay({ open, onCancel, onComplete, api
       logoUrl:     `https://www.google.com/s2/favicons?domain=${clean}&sz=128`,
       keywords:    [],
       source:      'fallback',
+      profile:     genericProfile(clean, name),
     };
   }
 

@@ -2111,3 +2111,10 @@ Triggered by the user's "execute everything in one continuous run" prompt.
 ### 7. Auto-approve Rule — already shipped iter121
 
 (Full history of iter1–iter123 retained in git log + CHANGELOG.md.)
+
+## /aria-demo personalisation programme (iter178+, Nov 2026)
+User spec: 19 items in 5 groups (A1–A3, A4–A7, B8–B11, B12–B15, B16–B19); review after each group.
+- DONE A1–A3 (profile, mode auto-select, generated text). See CHANGELOG iter178.
+- NEXT A4–A7: single consistent story across tabs (KPIs ↔ journey ↔ totals), relative dates, ARIA Impact only changes on user action (remove ticking intervals in UniversalDemoDashboard), Scenario dropdown anchoring (`right-0` → `left-0`), logo fit + monogram.
+- THEN B8–B19 per user spec (headlines, KPI context+drawers+CSV, source tags + Data Health linkage, Channels scatter, Overview/Journey/Revenue upgrades, shared filters in URL, jargon tooltips, simplified Command Center, guided tour).
+- Key files: UniversalDemoDashboard.js, demoData/storyBuilder.js, pages/demo/*, backend/routes/demo_enrich.py + demo_profile.py.
