@@ -27,13 +27,14 @@ const STYLE = `@import url('https://fonts.googleapis.com/css2?family=Fraunces:op
 function buildActions(ssot) {
   const { deals, M } = ssot;
   const quiet = deals.filter((d) => d.col === 3).sort((a, b) => b.daysInStage - a.daysInStage)[0];
-  const close = deals.filter((d) => d.col === 4).sort((a, b) => b.value - a.value)[0];
+  const rank = { 'on-track': 0, slowing: 1, 'at-risk': 2 };
+  const close = deals.filter((d) => d.col === 4).sort((a, b) => rank[a.status] - rank[b.status] || b.value - a.value)[0];
   const hotScore = (d) => (d.sourceIdx === 3 ? 2 : 0) + (d.segIdx === 0 ? 1 : 0);
   const hot = deals.filter((d) => d.col === 0).sort((a, b) => hotScore(b) - hotScore(a) || b.value - a.value)[0];
   const L = M.L;
   return [
     { id: 'a1', kind: 'quiet', dealId: quiet.id, value: quiet.value, to: `Main contact · ${quiet.name}`,
-      title: `${quiet.name} is going quiet — drafted a check-in`, reason: `${L.proposal} sent ${quiet.daysInStage} days ago, no reply since.`,
+      title: `${quiet.name} is going quiet — drafted a check-in`, reason: `${M.key === 'b2b' ? 'Proposal' : 'Quote'} sent ${quiet.daysInStage} days ago, no reply since.`,
       subject: 'Anything I can unblock?',
       body: `Hi — I know things get busy. Is there anything on the ${L.proposal.toLowerCase()} I can clarify or adjust so you can decide this week?\n\nIf timing has changed, just tell me and I'll pause.\n\n— ${quiet.owner.name}, Your Company` },
     { id: 'a2', kind: 'close', dealId: close.id, value: close.value, to: `Decision maker · ${close.name}`,
@@ -92,7 +93,13 @@ export default function AriaSsotDemo() {
   }, [apiUrl, sessionId, mode, tab]);
 
   const k = useMemo(() => metrics(ssot, deals), [ssot, deals]);
-  const actions = useMemo(() => buildActions(ssot), [ssot]);
+  const baseActions = useMemo(() => buildActions(ssot), [ssot]);
+  // An action disappears once its deal has been moved on the board.
+  const actions = useMemo(() => baseActions.filter((a) => {
+    const orig = ssot.deals.find((d) => d.id === a.dealId);
+    const now = deals.find((d) => d.id === a.dealId);
+    return now && orig && now.col === orig.col;
+  }), [baseActions, ssot, deals]);
   const sym = CURRENCIES.find(([c]) => c === currency)[1];
 
   const moveDeal = useCallback((id, col) => {
@@ -138,10 +145,12 @@ export default function AriaSsotDemo() {
     openCalendlyPopup(base, { source: 'aria-demo', demoUrl: window.location.href, mode });
   };
 
-  const ctx = { M: ssot.M, P: ssot.P, leads: ssot.leads, history: ssot.history, labels: ssot.labels, period, deals, k, sym,
+  const periodWord = period === 'this' ? 'this month' : 'last month';
+  const ctx = { periodWord, M: ssot.M, P: ssot.P, leads: ssot.leads, history: ssot.history, labels: ssot.labels, period, deals, k, sym,
     openRecords, openDeal, moveDeal, addDeal, actions };
   const deal = deals.find((d) => d.id === dealId);
-  const actionsValue = actions.reduce((a, x) => a + x.value, 0);
+  const pending = actions.filter((a) => !approved[a.id]);
+  const actionsValue = pending.reduce((a, x) => a + x.value, 0);
 
   return (
     <Ctx.Provider value={ctx}>
@@ -164,7 +173,7 @@ export default function AriaSsotDemo() {
         <main ref={captureRef} className="max-w-[1400px] mx-auto px-4 md:px-6 py-6 space-y-8" data-testid={`screen-${tab}`}>
           {tab === 'overview' && (
             <>
-              <TodaySummary actionsValue={actionsValue} onReview={review} onStuck={showStuck} />
+              <TodaySummary actionsValue={actionsValue} actionsCount={pending.length} onReview={review} onStuck={showStuck} />
               <NumberCards />
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-testid="three-charts">
                 <LeadFunnel /><LeadSources /><MonthlyTrend />
@@ -262,7 +271,7 @@ function Header({ mode, setMode, period, setPeriod, currency, setCurrency, onExp
 
 function AskAria({ onClose, onStuck }) {
   const { M, P, k, leads, sym, openRecords } = useSsotCtx();
-  const srcRows = M.sources.map((s, i) => ({ s, n: P.sources[i], won: leads.filter((l) => l.sourceIdx === i && l.stage === 6) }));
+  const srcRows = M.sources.map((s, i) => ({ s, n: P.sources[i], won: k.wonBySource[i] }));
   const best = [...srcRows].sort((a, b) => b.won.length / b.n - a.won.length / a.n)[0];
   const atRisk = k.open.filter((d) => d.status === 'at-risk');
   const qa = [
@@ -270,7 +279,7 @@ function AskAria({ onClose, onStuck }) {
       cta: ['Show where it\'s stuck', onStuck] },
     { q: 'Which source should I double down on?', a: `${best.s}: ${best.won.length} ${M.L.won} from ${best.n} ${M.L.leads} — the best rate of any source.`,
       cta: [`See ${best.s} ${M.L.leads}`, () => openRecords(`${M.L.Leads} from ${best.s}`, 'leads', leads.filter((l) => l.source === best.s))] },
-    { q: 'What should I do today?', a: `Call the ${atRisk.length} at-risk ${M.L.deals} (${fmtMoney(atRisk.reduce((a, d) => a + d.value, 0), sym)}) and approve the 3 drafted ARIA actions.`,
+    { q: 'What should I do today?', a: `Call the ${atRisk.length} at-risk ${M.L.deals} (${fmtMoney(atRisk.reduce((a, d) => a + d.value, 0), sym)}) and approve the drafted ARIA actions.`,
       cta: [`See at-risk ${M.L.deals}`, () => openRecords(`At-risk ${M.L.deals}`, 'deals', atRisk)] },
   ];
   return (

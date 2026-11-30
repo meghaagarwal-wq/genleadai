@@ -3,9 +3,9 @@ import { Sparkles, ArrowRight } from 'lucide-react';
 import { T, Card, Takeaway, Num, Spark, Bar, useSsot } from './ui';
 import { fmtMoney } from '../../demoData/ssotData';
 
-export function TodaySummary({ actionsValue, onReview, onStuck }) {
-  const { M, P, k, sym } = useSsot();
-  const short = M.targets.leads - P.funnel[0];
+export function TodaySummary({ actionsValue, actionsCount, onReview, onStuck }) {
+  const { M, k, sym, periodWord } = useSsot();
+  const short = M.targets.leads - k.funnel[0];
   const b = k.bottleneck;
   return (
     <Card testid="today-summary" style={{ background: T.soft }}>
@@ -16,14 +16,14 @@ export function TodaySummary({ actionsValue, onReview, onStuck }) {
         <div className="flex-1 min-w-0">
           <div className="uppercase text-[10px] tracking-[0.16em] mb-1" style={{ color: T.aria, fontWeight: 600 }}>Today's summary · from ARIA</div>
           <p className="text-base md:text-lg leading-snug" style={{ fontFamily: T.serif, color: T.ink }} data-testid="today-summary-text">
-            {short > 0 ? `You're ${short} ${M.L.leads} short of this month's target of ${M.targets.leads}` : `You've hit this month's ${M.L.lead} target`}, and{' '}
+            {short > 0 ? `You're ${short} ${M.L.leads} short of ${periodWord}'s target of ${M.targets.leads}` : `You've hit ${periodWord}'s ${M.L.lead} target`}, and{' '}
             {b.count} {M.L.deals} are stuck at {b.name} for {b.avgDays} days on average (target {b.target}).
-            {' '}3 drafted actions are ready that touch {fmtMoney(actionsValue, sym)} of pipeline.
+            {' '}{actionsCount ? `${actionsCount} drafted ${actionsCount === 1 ? 'action is' : 'actions are'} ready that touch ${fmtMoney(actionsValue, sym)} of pipeline.` : 'All drafted actions are done.'}
           </p>
           <div className="flex gap-2 mt-3 flex-wrap">
             <button onClick={onReview} data-testid="review-actions-btn" className="text-sm px-4 py-2 rounded-full inline-flex items-center gap-2"
               style={{ background: T.aria, color: '#fff', fontWeight: 600 }}>
-              Review 3 ready actions <ArrowRight size={14} />
+              Review {actionsCount} ready actions <ArrowRight size={14} />
             </button>
             <button onClick={onStuck} data-testid="show-stuck-btn" className="text-sm px-4 py-2 rounded-full"
               style={{ background: T.card, color: T.ink, border: `1px solid ${T.line}`, fontWeight: 600 }}>
@@ -57,18 +57,19 @@ function StatCard({ label, value, target, pct, behind, trend, note, onClick, tes
 }
 
 export function NumberCards() {
-  const { M, P, k, sym, history, openRecords, leads } = useSsot();
+  const { M, k, sym, history, openRecords, leads, periodWord } = useSsot();
+  const P = { funnel: k.funnel };
   const t = M.targets;
   const L = M.L;
   const behindCount = [P.funnel[0] < t.leads, k.pipeline < t.pipeline, k.won.length < t.won, k.days > t.days].filter(Boolean).length;
   return (
     <section data-testid="number-cards">
-      <Takeaway label="This month in numbers"
+      <Takeaway label={`${periodWord.charAt(0).toUpperCase()}${periodWord.slice(1)} in numbers`}
         text={behindCount === 0 ? 'Everything is on target this month.' : `${behindCount} of 4 numbers are behind target — speed is the biggest gap.`} />
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard testid="card-leads" label={`New ${L.leads}`} value={P.funnel[0]} target={`Target ${t.leads}`}
           pct={(P.funnel[0] / t.leads) * 100} behind={P.funnel[0] < t.leads} trend={history.leads}
-          note={`${Math.max(0, t.leads - P.funnel[0])} short of target, but the best month of the last six.`}
+          note={`${Math.max(0, t.leads - P.funnel[0])} short of target${history.leads[5] >= Math.max(...history.leads.slice(0, 5)) ? ', but the best month of the last six' : ''}.`}
           onClick={() => openRecords(`New ${L.leads}`, 'leads', leads)} />
         <StatCard testid="card-pipeline" label={L.pipeline} value={<>{fmtMoney(k.pipeline, sym)} <span className="text-sm" style={{ color: T.muted }}>({k.open.length} {L.deals})</span></>}
           target={`Target ${fmtMoney(t.pipeline, sym)}`} pct={(k.pipeline / t.pipeline) * 100} behind={k.pipeline < t.pipeline} trend={history.pipeline}
@@ -76,8 +77,8 @@ export function NumberCards() {
           onClick={() => openRecords(L.pipeline, 'deals', k.open)} />
         <StatCard testid="card-won" label={`${L.Deals} ${L.won}`} value={<>{k.won.length} · {fmtMoney(k.wonValue, sym)}</>}
           target={`Target ${t.won}`} pct={(k.won.length / t.won) * 100} behind={k.won.length < t.won} trend={history.won}
-          note={`${Math.max(0, t.won - k.won.length)} more needed this month to hit target.`}
-          onClick={() => openRecords(`${L.Deals} ${L.won} this month`, 'deals', k.won)} />
+          note={k.won.length >= t.won ? 'Target reached.' : `${t.won - k.won.length} more needed to hit target.`}
+          onClick={() => openRecords(`${L.Deals} ${L.won} ${periodWord}`, 'deals', k.won)} />
         <StatCard testid="card-days" label={L.daysToClose} value={k.days} target={`Target ${t.days} days`}
           pct={(t.days / k.days) * 100} behind={k.days > t.days} trend={history.days}
           note={`${Math.max(0, k.days - t.days)} days slower than target — mostly time waiting in ${k.bottleneck.name}.`}
@@ -88,7 +89,8 @@ export function NumberCards() {
 }
 
 export function LeadFunnel() {
-  const { M, P, k, leads, openRecords } = useSsot();
+  const { M, k, leads, openRecords } = useSsot();
+  const P = { funnel: k.funnel };
   const max = P.funnel[0];
   const w = k.worstIdx;
   return (
@@ -105,7 +107,7 @@ export function LeadFunnel() {
               </div>
             )}
             <button className="w-full flex items-center gap-3 text-left" data-testid={`funnel-stage-${i}`}
-              onClick={() => openRecords(`${M.L.Leads} that reached ${s}`, 'leads', leads.filter((l) => l.stage >= i))}>
+              onClick={() => (i === 6 ? openRecords(`${M.L.Deals} ${M.L.won}`, 'deals', k.won) : openRecords(`${M.L.Leads} that reached ${s}`, 'leads', leads.filter((l) => l.stage >= i)))}>
               <span className="w-24 shrink-0 text-xs" style={{ color: T.ink, fontWeight: 600 }}>{s}</span>
               <span className="flex-1 h-6 rounded-md relative overflow-hidden" style={{ background: T.soft }}>
                 <span className="absolute inset-y-0 left-0 rounded-md ssot-grow"
@@ -121,14 +123,14 @@ export function LeadFunnel() {
 }
 
 export function LeadSources() {
-  const { M, P, leads, openRecords } = useSsot();
-  const rows = M.sources.map((s, i) => ({ s, i, n: P.sources[i], won: leads.filter((l) => l.sourceIdx === i && l.stage === 6).length }));
+  const { M, P, k, leads, openRecords } = useSsot();
+  const rows = M.sources.map((s, i) => ({ s, i, n: P.sources[i], won: k.wonBySource[i].length }));
   const best = [...rows].sort((a, b) => b.won / b.n - a.won / a.n)[0];
   const max = Math.max(...rows.map((r) => r.n));
   return (
     <Card testid="lead-sources">
       <Takeaway label={`${M.L.Leads} by source`}
-        text={`${best.s} convert best: ${best.won} of ${P.funnel[6]} ${M.L.won === 'won' ? 'wins' : 'sales'} from just ${best.n} ${M.L.leads}.`} />
+        text={`${best.s} convert best: ${best.won} of ${k.won.length} ${M.L.won === 'won' ? 'wins' : 'sales'} from just ${best.n} ${M.L.leads}.`} />
       <div className="space-y-3">
         {rows.map((r) => (
           <button key={r.s} className="w-full text-left" data-testid={`source-${r.i}`}

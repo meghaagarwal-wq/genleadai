@@ -96,17 +96,17 @@ function EditSegments({ segments, onClose, onSave }) {
   );
 }
 
-const KIND = { quiet: ['Going quiet', T.warn], close: ['Ready to close', T.win], hot: ['Hot lead', T.bad] };
+const KIND = { quiet: ['Going quiet', T.warn], close: ['Ready to close', T.win], hot: ['Hot lead', T.aria] };
 
 export function AriaActions({ actions, approved, onApprove, actionsRef }) {
   const { sym, openDeal, deals } = useSsot();
   const [open, setOpen] = useState(null);
-  const total = actions.reduce((a, x) => a + x.value, 0);
+  const total = actions.filter((a) => !approved[a.id]).reduce((a, x) => a + x.value, 0);
   const left = actions.filter((a) => !approved[a.id]).length;
   return (
     <section ref={actionsRef} data-testid="aria-actions">
       <Takeaway label="ARIA actions"
-        text={left ? `${left} drafted ${left === 1 ? 'action is' : 'actions are'} ready — together they touch ${fmtMoney(total, sym)} of pipeline.` : 'All drafted actions are approved — ARIA will report back on replies.'} />
+        text={!actions.length ? 'No drafted actions right now — ARIA will add new ones as things change.' : left ? `${left} drafted ${left === 1 ? 'action is' : 'actions are'} ready — together they touch ${fmtMoney(total, sym)} of pipeline.` : 'All drafted actions are approved — ARIA will report back on replies.'} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {actions.map((a) => {
           const [kl, kc] = KIND[a.kind];

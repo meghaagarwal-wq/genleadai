@@ -4,11 +4,11 @@ import { T, Card, Takeaway, Num, Bar, RecordsTable, useSsot } from './ui';
 import { fmtMoney, SEG_COLORS } from '../../demoData/ssotData';
 
 export function SourceTable() {
-  const { M, leads, openRecords } = useSsot();
+  const { M, leads, k, openRecords } = useSsot();
   const rows = M.sources.map((s, i) => {
     const ls = leads.filter((l) => l.sourceIdx === i);
     const at = (n) => ls.filter((l) => l.stage >= n);
-    return { s, i, ls, fit: at(1), qual: at(2), won: at(6) };
+    return { s, i, ls, fit: at(1), qual: at(2), won: k.wonBySource[i] };
   });
   const best = [...rows].sort((a, b) => b.qual.length / b.ls.length - a.qual.length / a.ls.length)[0];
   const cell = (list, title, tid) => (
@@ -44,7 +44,7 @@ export function SourceTable() {
 }
 
 export function RevenueTab({ segments }) {
-  const { M, k, sym, history, labels, openRecords, openDeal } = useSsot();
+  const { M, k, sym, history, labels, openRecords, openDeal, periodWord } = useSsot();
   const vals = [...history.wonValue.slice(0, -1), k.wonValue];
   const max = Math.max(...vals);
   const bySeg = segments.map((s, i) => {
@@ -69,7 +69,7 @@ export function RevenueTab({ segments }) {
         </div>
       </Card>
       <Card testid="revenue-by-segment">
-        <Takeaway label="By ideal customer" text={`${top.s.name} brought in ${fmtMoney(top.v, sym)} of ${fmtMoney(k.wonValue, sym)} this month.`} />
+        <Takeaway label="By ideal customer" text={`${top.s.name} brought in ${fmtMoney(top.v, sym)} of ${fmtMoney(k.wonValue, sym)} ${periodWord}.`} />
         <div className="space-y-3">
           {bySeg.map((r) => (
             <div key={r.i}>
@@ -83,7 +83,7 @@ export function RevenueTab({ segments }) {
         </div>
       </Card>
       <Card>
-        <Takeaway label={`${M.L.Deals} ${M.L.won} this month`} text={`Average ${M.L.deal}: ${fmtMoney(k.wonValue / Math.max(1, k.won.length), sym)} · ${k.days} days to close.`} />
+        <Takeaway label={`${M.L.Deals} ${M.L.won} ${periodWord}`} text={`Average ${M.L.deal}: ${fmtMoney(k.wonValue / Math.max(1, k.won.length), sym)} · ${k.days} days to close.`} />
         <RecordsTable rows={k.won} kind="deals" onRowClick={openDeal} />
       </Card>
     </div>
@@ -93,9 +93,9 @@ export function RevenueTab({ segments }) {
 export function DataHealthTab() {
   const { M, k, leads, openRecords } = useSsot();
   const tools = [
-    ['CRM', '2 min ago', 'ok', 'All deals and contacts synced'],
+    ['CRM', '2 min ago', 'ok', M.key === 'b2b' ? 'All deals and contacts synced' : 'All sales and customers synced'],
     ['Website forms', '1 min ago', 'ok', 'Every form captured'],
-    [M.key === 'b2b' ? 'LinkedIn' : 'Instagram', '9 min ago', 'ok', 'Messages and ad leads synced'],
+    [M.key === 'b2b' ? 'LinkedIn' : 'Instagram', '9 min ago', 'ok', M.key === 'b2b' ? 'Messages and ad leads synced' : 'DMs and ad enquiries synced'],
     ['Email & calendar', '4 min ago', 'ok', 'Replies and meetings tracked'],
     [M.key === 'b2b' ? 'Ads account' : 'WhatsApp Business', '3 days ago', 'warn', 'Connection expired — reconnect to keep source data'],
   ];

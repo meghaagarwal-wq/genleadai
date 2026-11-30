@@ -86,11 +86,12 @@ export const statusMeta = (s) => STATUS[s] || STATUS['on-track'];
 export function RecordsTable({ rows, kind, onRowClick }) {
   const { M, sym } = useSsot();
   const cols = kind === 'deals'
-    ? [['name', M.L.company], ['segment', 'Segment'], ['stageName', 'Stage'], ['value', 'Value'], ['daysInStage', 'Days in stage'], ['ownerName', 'Owner'], ['statusLabel', 'Status']]
+    ? [['name', M.L.company], ['segment', 'Segment'], ['stageName', 'Stage'], ['value', 'Value'], ['daysInStage', 'Days in stage / to close'], ['ownerName', 'Owner'], ['statusLabel', 'Status']]
     : [['name', M.L.company], ['segment', 'Segment'], ['source', 'Source'], ['stageName', 'Furthest stage'], ['ownerName', 'Owner'], ['created', 'Created']];
   const data = useMemo(() => rows.map((r) => ({
     ...r, ownerName: r.owner.name, statusLabel: r.status ? statusMeta(r.status)[0] : '',
     stageName: kind === 'deals' ? M.boardStages[r.col] : r.stageName,
+    daysInStage: kind === 'deals' && r.col === 5 ? r.cycleDays : r.daysInStage,
   })), [rows, kind, M]);
   const [sort, setSort] = useState([kind === 'deals' ? 'value' : 'createdAgo', kind === 'deals' ? -1 : 1]);
   const sorted = [...data].sort((a, b) => {

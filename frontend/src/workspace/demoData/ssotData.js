@@ -6,7 +6,7 @@ export function fmtMoney(n, sym) {
   const a = Math.abs(n);
   if (a >= 1e6) return `${sym}${(n / 1e6).toFixed(2)}M`;
   if (a >= 1e4) return `${sym}${Math.round(n / 1e3)}K`;
-  if (a >= 1e3) return `${sym}${(n / 1e3).toFixed(1)}K`;
+  if (a >= 1e3) return `${sym}${(n / 1e3).toFixed(1).replace(/\.0$/, '')}K`;
   return `${sym}${Math.round(n).toLocaleString()}`;
 }
 
@@ -69,8 +69,8 @@ export const MODES = {
               wonSrc: [3, 1, 0, 0], wonSeg: [0, 0, 1, 1], wonVals: [17000, 12000, 9000, 6000], wonDays: [36, 41, 43, 40],
               pipeline: 458000, days: 40 },
     },
-    history: { leads: [96, 108, 117, 104, 131, 142], won: [2, 3, 3, 2, 4, 4], wonValue: [26000, 41000, 39000, 24000, 44000, 58000],
-               pipeline: [390000, 412000, 436000, 421000, 458000, 486000], days: [44, 43, 41, 42, 40, 38] },
+    history: { leads: [88, 96, 108, 117, 104, 131, 142], won: [2, 2, 3, 3, 2, 4, 4], wonValue: [22000, 26000, 41000, 39000, 24000, 44000, 58000],
+               pipeline: [372000, 390000, 412000, 436000, 421000, 458000, 486000], days: [45, 44, 43, 41, 42, 40, 38] },
     targets: { leads: 150, pipeline: 450000, won: 6, days: 30 },
   },
   b2c: {
@@ -108,8 +108,8 @@ export const MODES = {
               wonSrc: [0, 3, 1, 1], wonSeg: [0, 0, 1, 1], wonVals: [2100, 1500, 1000, 800], wonDays: [10, 13, 15, 14],
               pipeline: 61000, days: 13 },
     },
-    history: { leads: [96, 108, 117, 104, 131, 142], won: [2, 3, 3, 2, 4, 4], wonValue: [3400, 5200, 5000, 3100, 5400, 7200],
-               pipeline: [52000, 55000, 58000, 56000, 61000, 64800], days: [16, 15, 14, 15, 13, 12] },
+    history: { leads: [88, 96, 108, 117, 104, 131, 142], won: [2, 2, 3, 3, 2, 4, 4], wonValue: [2900, 3400, 5200, 5000, 3100, 5400, 7200],
+               pipeline: [50000, 52000, 55000, 58000, 56000, 61000, 64800], days: [17, 16, 15, 14, 15, 13, 12] },
     targets: { leads: 150, pipeline: 60000, won: 6, days: 7 },
   },
 };
@@ -117,7 +117,7 @@ export const MODES = {
 function monthLabels() {
   const out = [];
   const d = new Date();
-  for (let i = 5; i >= 0; i--) {
+  for (let i = 6; i >= 0; i--) {
     const m = new Date(d.getFullYear(), d.getMonth() - i, 1);
     out.push(m.toLocaleDateString('en-US', { month: 'short' }));
   }
@@ -198,11 +198,11 @@ export function buildSsot(modeKey, periodKey) {
 
   const labels = monthLabels();
   const h = M.history;
-  const hist = (arr) => (isLast ? [arr[0], ...arr.slice(0, 5)] : arr);
-  const trendLabels = isLast ? [labels[0], ...labels.slice(0, 5)] : labels;
+  const win = (arr) => (isLast ? arr.slice(0, 6) : arr.slice(1));
+  const trendLabels = win(labels);
 
-  return { M, P, leads, deals, labels: trendLabels, currentLabel: isLast ? labels[4] : labels[5],
-           history: { leads: hist(h.leads), won: hist(h.won), wonValue: hist(h.wonValue), pipeline: hist(h.pipeline), days: hist(h.days) },
+  return { M, P, leads, deals, labels: trendLabels, currentLabel: trendLabels[5],
+           history: { leads: win(h.leads), won: win(h.won), wonValue: win(h.wonValue), pipeline: win(h.pipeline), days: win(h.days) },
            wonValue: P.wonVals.reduce((a, b) => a + b, 0), nWon };
 }
 
@@ -217,10 +217,14 @@ export function metrics(ssot, deals) {
     return { name, deals: ds, count: ds.length, value: ds.reduce((a, d) => a + d.value, 0), avgDays: avg, target: M.stageTargets[c] };
   });
   const bottleneck = cols.slice(0, 5).reduce((b, c) => (c.avgDays / c.target > b.avgDays / b.target ? c : b), cols[0]);
-  const conv = P.funnel.slice(1).map((v, i) => Math.round((v / P.funnel[i]) * 100));
+  // Funnel reflects board edits: added deals enter at New/Good fit, wins come from the board.
+  const added = deals.filter((d) => String(d.id).startsWith('N')).length;
+  const funnel = P.funnel.map((v, i) => (i === 6 ? won.length : i <= 1 ? v + added : v));
+  const conv = funnel.slice(1).map((v, i) => Math.round((v / funnel[i]) * 100));
+  const wonBySource = M.sources.map((_, i) => won.filter((d) => d.sourceIdx === i));
   const worstIdx = conv.indexOf(Math.min(...conv));
   return {
-    open, won, cols, bottleneck, conv, worstIdx,
+    open, won, cols, bottleneck, conv, worstIdx, funnel, wonBySource, added,
     pipeline: open.reduce((a, d) => a + d.value, 0),
     wonValue: won.reduce((a, d) => a + d.value, 0),
     days: won.length ? Math.round(won.reduce((a, d) => a + (d.cycleDays || P.days), 0) / won.length) : P.days,
