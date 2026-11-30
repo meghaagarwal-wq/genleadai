@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { X, Save, Loader2 } from 'lucide-react';
 
 const MODELS = [['b2b', 'B2B'], ['b2c', 'B2C'], ['hybrid', 'Hybrid']];
+const DEFAULT_ACV = { b2b: 36000, b2c: 90, hybrid: 4800 };
+const DEFAULT_CYCLE = { b2b: 64, b2c: 7, hybrid: 30 };
 
 export default function ProfileEditor({ profile, apiUrl, onSaved, onClose, T }) {
   const [draft, setDraft] = useState(() => JSON.parse(JSON.stringify(profile)));
@@ -60,7 +62,13 @@ export default function ProfileEditor({ profile, apiUrl, onSaved, onClose, T }) 
           <div>{label('Sells to')}
             <div className="flex gap-1.5">
               {MODELS.map(([k, l]) => (
-                <button key={k} onClick={() => set('business_model', k)} data-testid={`pe-model-${k}`}
+                <button key={k} onClick={() => setDraft((d) => {
+                  if (d.business_model === k) return d;
+                  const acv = DEFAULT_ACV[k];
+                  const ratio = acv / Math.max(1, Number(d.acv) || DEFAULT_ACV[d.business_model]);
+                  return { ...d, business_model: k, acv, cycle_days: DEFAULT_CYCLE[k],
+                    products: d.products.map((p) => ({ ...p, price: Math.max(5, Math.round((Number(p.price) || acv) * ratio)) })) };
+                })} data-testid={`pe-model-${k}`}
                   className="flex-1 text-sm rounded-lg py-2"
                   style={{ background: draft.business_model === k ? T.accent : T.canvas, color: draft.business_model === k ? '#fff' : T.ink, border: `1px solid ${T.line}` }}>
                   {l}

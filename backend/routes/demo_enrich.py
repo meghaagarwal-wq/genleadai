@@ -223,7 +223,7 @@ def _fallback(domain: str) -> dict:
         "domain":       domain,
         "companyName":  name,
         "tagline":      None,
-        "logoUrl":      f"https://www.google.com/s2/favicons?domain={domain}&sz=128",
+        "logoUrl":      None,
         "keywords":     [],
         "source":       "fallback",
         "cached":       False,
@@ -263,8 +263,7 @@ def enrich(domain: str = Query(..., min_length=3, max_length=253)):
     # ── fresh fetch (SSRF-guarded, capped, timed out) ────────────────
     if not _is_public_host(norm):
         out = _fallback(norm)
-        out["profile"] = build_profile(out["companyName"], norm, None, None, None) \
-            or generic_profile(out["companyName"], norm)
+        out["profile"] = generic_profile(out["companyName"], norm)
         return out
 
     html = ""
@@ -320,7 +319,7 @@ def enrich(domain: str = Query(..., min_length=3, max_length=253)):
         og_image = "https:" + og_image
     elif og_image and og_image.startswith("/"):
         og_image = f"https://{norm}{og_image}"
-    logo_url   = og_image or f"https://www.google.com/s2/favicons?domain={norm}&sz=128"
+    logo_url   = og_image or (f"https://www.google.com/s2/favicons?domain={norm}&sz=128" if html else None)
     keywords   = _derive_keywords(meta, fallback_text=norm.replace(".", " "))
 
     payload = {
@@ -337,6 +336,8 @@ def enrich(domain: str = Query(..., min_length=3, max_length=253)):
     # iter178 — attach a company profile (LLM) so the demo can generate
     # company-specific drafts, signals, products, personas. Never fatal.
     try:
+        if not html:
+            raise ValueError("site unreachable — no content to profile")
         profile = build_profile(
             company_name=company_name,
             domain=norm,
@@ -364,6 +365,10 @@ def enrich(domain: str = Query(..., min_length=3, max_length=253)):
 
 # ─── prospect-edited profiles (shareable via ?profile=<id>) ────────────
 _edits_col = db["demo_profile_edits"]
+try:
+    _edits_col.create_index("created_at", expireAfterSeconds=180 * 24 * 3600)
+except Exception:
+    pass
 
 
 class ProfileEdit(BaseModel):
@@ -382,7 +387,7 @@ def save_profile_edit(body: ProfileEdit):
     clean = sanitize(body.profile, name, norm, source="edited")
     edit_id = secrets.token_urlsafe(6)
     _edits_col.insert_one({"_id": edit_id, "domain": norm, "profile": clean,
-                           "created_at": datetime.now(timezone.utc).isoformat()})
+                           "created_at": datetime.now(timezone.utc)})
     return {"id": edit_id, "profile": clean}
 
 

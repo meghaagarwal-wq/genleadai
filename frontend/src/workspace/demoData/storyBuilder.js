@@ -162,7 +162,9 @@ function buildJourney(mode, p, cycle) {
       ['Second location', 'Store', 'Expansion'], ['Testimonial recorded', 'ARIA', 'Advocacy']],
   }[mode];
   const closeIdx = { b2b: 22, b2c: 11, hybrid: 11 }[mode];
-  const offs = rows.map((_, i) => (i <= closeIdx ? Math.round((i / closeIdx) * cycle) : Math.round(cycle + (i - closeIdx) * cycle * 0.6)));
+  // Post-close spacing shrinks for long cycles so the whole journey stays inside ~17 months.
+  const step = Math.max(1, Math.min(cycle * 0.6, (510 - cycle) / (rows.length - 1 - closeIdx)));
+  const offs = rows.map((_, i) => (i <= closeIdx ? Math.round((i / closeIdx) * cycle) : Math.round(cycle + (i - closeIdx) * step)));
   const start = daysAgo(offs[offs.length - 1] + 2);
   return rows.map(([name, channel, stage], i) => ({
     idx: i + 1, name, channel, stage, dayOffset: offs[i],
@@ -358,7 +360,7 @@ function buildApprovals(p, mode, unit, dv) {
       id: 'ap1', tag: b2c ? 'High-intent outreach' : 'Multi-thread outreach', urgency: 'high',
       amount: dv.c2 + dv.c5, hours: 0.8,
       value: `${money(dv.c2 + dv.c5)} ${b2c ? 'potential orders' : 'pipeline'}`,
-      title: b2c ? `Drafted personal notes to 2 high-intent shoppers` : `Drafted intros to ${p.buyer_noun} at 2 accounts showing intent`,
+      title: b2c ? `Drafted personal notes to 2 high-intent shoppers` : `Drafted intros to the ${p.personas[0]} at 2 accounts showing intent`,
       why: b2c ? `${first(c2.name)} viewed ${prod} 3× this week; ${first(c5.name)} just joined via a referral.`
         : `${c2.company} hit your pricing page 3× this week; ${c5.company} ${p.trigger_events[1] || p.trigger_events[0]}.`,
       drafts: [c2, c5].map((c, i) => ({
@@ -370,7 +372,7 @@ function buildApprovals(p, mode, unit, dv) {
       })),
     },
     {
-      id: 'ap2', tag: b2c ? 'Cart recovery' : 'Deal-risk save', urgency: 'high', amount: dv.c0, hours: 0.5,
+      id: 'ap2', dealId: 'c0', tag: b2c ? 'Cart recovery' : 'Deal-risk save', urgency: 'high', amount: dv.c0, hours: 0.5,
       value: `${money(dv.c0)} ${b2c ? 'recoverable' : 'at risk'}`,
       title: b2c ? `${first(c0.name)} left ${prod2} in the cart — drafted a nudge` : `${c0.name} at ${c0.company} went quiet — drafted a re-engage`,
       why: b2c ? `Cart abandoned 2 days ago. First-time customer.` : `Proposal for ${prod} sent 12 days ago. No reply from ${first(c0.name)} in 8 days.`,
@@ -392,7 +394,7 @@ function buildApprovals(p, mode, unit, dv) {
         subject: b2c ? `Bulk pricing for ${prod}` : undefined,
         body: b2c
           ? `Hi ${first(c1.name)} — thanks for asking! For 10+ units of ${prod} we can do 15% off and a single delivery date. Want me to put a quote together?\n\n${signer(p, 2)}`
-          : `Attending: ${c1.name} (${c1.role})\nPriorities: ${pain1} · ${pain2}\nContext: they evaluated ${p.competitor_types[0]} last year and didn't roll it out.\nShow: ${prod} → ${prod2}, tied to their ${pain1}.\nOpener: "What would have needed to be true for the last evaluation to work?"`,
+          : `Attending: ${c1.name} (${c1.role})\nAlso loop in: ${p.personas.filter((x) => x !== c1.role).slice(0, 2).join(', ')}\nPriorities: ${pain1} · ${pain2}\nContext: they evaluated ${p.competitor_types[0]} last year and didn't roll it out.\nShow: ${prod} → ${prod2}, tied to their ${pain1}.\nOpener: "What would have needed to be true for the last evaluation to work?"`,
       }],
     },
     {
@@ -422,7 +424,7 @@ function buildInstinct(p, mode, dv) {
       body: b2c ? `Returning visitor from ${c2.company}; added to wishlist yesterday.` : `${c2.name} (${c2.role}) opened pricing twice and shared it internally.`,
       why: [['Pricing / product views', 40], ['Internal share or wishlist', 30], ['ICP fit', 24]] },
     { kind: 'hiring', weight: 87, cta: 'Draft intro', title: b2c ? `${first(c5.name)} joined your list from a referral` : `${c5.company} ${t[1] || t[0]}`,
-      body: b2c ? `Referred by ${first(c3.name)} — referral buyers convert 2× higher.` : `Matches the moment ${p.buyer_noun} start evaluating ${prod}. No open deal yet.`,
+      body: b2c ? `Referred by ${first(c3.name)} — referral buyers convert 2× higher.` : `Matches the moment ${p.buyer_noun} start evaluating ${prod}. ${p.personas[0]} is the right first contact.`,
       why: [['Trigger event matched', 45], ['Account in ICP', 30], ['No open opportunity', 12]] },
     { kind: 'competitor', weight: 76, cta: 'Update positioning', title: `${p.competitor_types[0]} came up in 2 recent conversations`,
       body: `Both mentioned ${p.pain_points[1]}. Worth sharpening your comparison this week.`, why: [['Mentioned on 2 calls', 46], ['Both in late stage', 30]] },
@@ -465,7 +467,7 @@ function buildAskAria(p, mode, channels, unit, dv) {
       headline: mode === 'b2c' ? `Reach out to ${c0.name} today — ${money(dv.c0)} cart at risk` : `Call ${c0.name} at ${c0.company} today — ${money(dv.c0)} deal is going cold`,
       bullets: mode === 'b2c' ? [`Cart includes ${prod2}.`, 'Abandoned 2 days ago, first-time buyer.', 'A personal note recovers ~30% of these.']
         : [`${prod} proposal sent 12 days ago.`, `No reply from ${first(c0.name)} in 8 days; last 3 emails unopened.`, 'Likely a priority or approval issue, not price — go direct.'],
-      action: { tag: mode === 'b2c' ? 'Cart recovery' : 'Deal-risk save', urgency: 'high', amount: dv.c0, hours: 0.3, value: `${money(dv.c0)} at risk`, title: `Direct outreach to ${c0.name}`,
+      action: { dealId: 'c0', tag: mode === 'b2c' ? 'Cart recovery' : 'Deal-risk save', urgency: 'high', amount: dv.c0, hours: 0.3, value: `${money(dv.c0)} at risk`, title: `Direct outreach to ${c0.name}`,
         why: mode === 'b2c' ? 'Cart abandoned 2 days ago.' : 'Silent 8 days · last 3 emails unopened.',
         drafts: [{ to: `${c0.name} · ${c0.role} at ${c0.company}`, channel: 'Email', subject: `${first(c0.name)} — quick check-in`,
           body: `Hi ${first(c0.name)} — is there anything blocking the ${mode === 'b2c' ? prod2 : prod} decision I can help with this week? If timing changed, that's fine too.\n\n${signer(p, 0)}` }] },

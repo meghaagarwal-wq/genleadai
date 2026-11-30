@@ -229,7 +229,7 @@ export default function UniversalDemoDashboard() {
           domain: clean,
           companyName: name,
           tagline: null,
-          logoUrl: `https://www.google.com/s2/favicons?domain=${clean}&sz=128`,
+          logoUrl: null,
           keywords: [],
           source: 'fallback',
           profile: genericProfile(clean, name),
@@ -303,12 +303,15 @@ export default function UniversalDemoDashboard() {
   const savedHours = impact.hours;
 
   // Impact only moves when the user approves an action.
+  const approvedDeals = useRef(new Set());
+  useEffect(() => { approvedDeals.current = new Set(); }, [story]);
   const approvalsRef = useRef(approvals);
   approvalsRef.current = approvals;
   const handleApprove = useCallback((id) => {
     const a = approvalsRef.current.find((x) => x.id === id);
     if (!a) return;
     approvalsRef.current = approvalsRef.current.filter((x) => x.id !== id);
+    if (a.dealId) approvedDeals.current.add(a.dealId);
     const amt = a.amount ?? parseMoney(a.value);
     setGain((v) => ({ money: v.money + amt, hours: v.hours + (a.hours ?? 0.5), approved: v.approved + 1, sent: v.sent + (a.drafts?.length || 0) }));
     setApprovals((prev) => prev.filter((x) => x.id !== id));
@@ -316,8 +319,10 @@ export default function UniversalDemoDashboard() {
 
   // Ask ARIA injects a drafted-action card at the top of Approvals.
   const handleAddAction = useCallback((card) => {
-    setApprovals((prev) => [{ ...card, id: card.id || `ask-${Date.now()}`, _new: true }, ...prev]);
     setTab('command');
+    if (card.dealId && (approvedDeals.current.has(card.dealId)
+        || approvalsRef.current.some((a) => a.dealId === card.dealId))) return;
+    setApprovals((prev) => [{ ...card, id: card.id || `ask-${Date.now()}`, _new: true }, ...prev]);
   }, []);
 
   // iter174 — Copy shareable demo link with current mode/scenario/company.
@@ -688,8 +693,9 @@ function TopBar({ mode, setMode, scenario, setScenario, brand, onExport, exporti
 
 function BrandLogo({ url, name }) {
   const [bad, setBad] = useState(false);
-  useEffect(() => { setBad(false); }, [url]);
-  const box = 'w-10 h-10 rounded-xl shrink-0';
+  const [wide, setWide] = useState(false);
+  useEffect(() => { setBad(false); setWide(false); }, [url]);
+  const box = `${wide ? 'w-24' : 'w-10'} h-10 rounded-xl shrink-0`;
   if (!url || bad) {
     return (
       <div className={`${box} flex items-center justify-center text-lg font-semibold`}
@@ -707,7 +713,8 @@ function BrandLogo({ url, name }) {
         className="max-w-full max-h-full object-contain"
         onLoad={(e) => {
           const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-          if (w < 16 || h < 16 || w / h > 2.2 || h / w > 2.2) setBad(true);
+          if (w < 16 || h < 16 || w / h > 5 || h / w > 2.2) setBad(true);
+          else if (w / h > 1.4) setWide(true);
         }}
         onError={() => setBad(true)}
         data-testid="brand-logo"
@@ -1038,7 +1045,7 @@ function OverviewScreen({ persona }) {
         </Card>
 
         <Card>
-          <SectionTitle eyebrow="Top movers" title="This week" />
+          <SectionTitle eyebrow="Top channels" title={persona.key === 'b2b' ? 'This quarter' : 'Last 30 days'} />
           <ul className="space-y-3">
             {persona.channels.slice(0, 5).map((c, i) => (
               <li key={c.name} className="flex items-center justify-between text-sm">
@@ -1155,9 +1162,9 @@ function JourneyScreen({ persona }) {
     <div className="pt-6 space-y-6" data-testid="screen-journey">
       <SectionTitle
         eyebrow="Account journey"
-        title={persona.journeyAccount ? `${persona.journeyAccount.company} · 32 touchpoints, first touch to advocacy` : '32 touchpoints, first touch to advocacy'}
+        title={persona.journeyAccount ? `${persona.key === 'b2c' ? persona.journeyAccount.name : persona.journeyAccount.company} · 32 touchpoints, first touch to advocacy` : '32 touchpoints, first touch to advocacy'}
         sub={persona.cycle
-          ? `${persona.journeyAccount.name} (${persona.journeyAccount.role}). ${persona.key === 'b2c' ? 'First purchase' : 'Contract signed'} on day ${persona.cycle} — the same ${persona.cycle}-day median cycle shown on Overview.`
+          ? `${persona.key === 'b2c' ? persona.journeyAccount.company : `${persona.journeyAccount.name} (${persona.journeyAccount.role})`}. ${persona.key === 'b2c' ? 'First purchase' : 'Contract signed'} on day ${persona.cycle} — the same ${persona.cycle}-day median cycle shown on Overview.`
           : 'Every signal ARIA reads or emits across the buyer path.'}
       />
 
