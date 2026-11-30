@@ -54,7 +54,15 @@ export default function AriaSsotDemo() {
   const [period, setPeriod] = useState('this');
   const [currency, setCurrency] = useState(() => { try { return localStorage.getItem('aria-ssot-currency') || 'USD'; } catch (_) { return 'USD'; } });
   const [tab, setTab] = useState(TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'overview');
-  const ssot = useMemo(() => buildSsot(mode, period), [mode, period]);
+  const ssot = useMemo(() => {
+    const d = buildSsot(mode, period);
+    if (period === 'last') {
+      const stages = [...d.M.boardStages];
+      stages[5] = stages[5].replace('this month', 'last month');
+      d.M = { ...d.M, boardStages: stages };
+    }
+    return d;
+  }, [mode, period]);
   const [deals, setDeals] = useState(ssot.deals);
   const [segments, setSegments] = useState(ssot.M.segments);
   const [approved, setApproved] = useState({});

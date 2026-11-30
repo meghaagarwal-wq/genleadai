@@ -1337,3 +1337,9 @@ panel with Google Ads / Apollo / Serper / Website Pixel cards.
 - Default mode always B2B (no auto-switch from profile). Header toggle replaced by "Business model: B2B ▾" menu (B2C/Hybrid secondary).
 - New tabs: Command Center · ICP · Accounts · Pipeline · GTM Process · Channels · Team · Revenue · Data Health. B2C hides ICP/Accounts/Pipeline/Team. `?tab=` deep link + Copy link carries tab.
 - Instinct Feed merged into Command Center right column ("Live signals", compact prop). Journey + Automation live in GTM Process (Process/Journey toggle). Pipeline temporarily hosts the old Overview. ICP/Accounts/Team show "Being built · step N" panels.
+
+## iter181 — /aria-demo rebuilt as founder SSOT (generic sample data) — Nov 2026
+- /aria-demo → AriaSsotDemo (new). Old personalised demo moved to /aria-demo/personalised (UniversalDemoDashboard, unchanged).
+- Data: demoData/ssotData.js `buildSsot(mode, period)` generates 142 leads / 45 open deals ($486K) / 4 won ($58K) / 38 days from one record set; `metrics(ssot, deals)` derives board columns, bottleneck, funnel (live won count + added deals), conversion, won-by-source. B2C variant (enquiries, smaller values). Periods: this month / last month (131 leads). 7-month history arrays.
+- UI: pages/ssot/{ui,OverviewTop,PipelineBoard,OverviewBottom,OtherTabs}.js. Header: logo placeholder, Your Company, B2B/B2C, period, currency (symbol only, localStorage), Export PDF, Book a walkthrough, Ask ARIA. Tabs: Overview · CRM pipeline · Ideal customers · Sales process · Marketing · Revenue · Data health. Every number opens a sortable/CSV records drawer; draggable board, add deal, deal drawer; editable ICP; 3 ARIA actions (vanish when their deal moves); process map with bottleneck.
+- Tests: iteration_180 (95%) → fixes → iteration_181 (10/10) + final copy fixes.

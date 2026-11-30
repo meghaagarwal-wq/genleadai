@@ -106,7 +106,7 @@ export function AriaActions({ actions, approved, onApprove, actionsRef }) {
   return (
     <section ref={actionsRef} data-testid="aria-actions">
       <Takeaway label="ARIA actions"
-        text={!actions.length ? 'No drafted actions right now — ARIA will add new ones as things change.' : left ? `${left} drafted ${left === 1 ? 'action is' : 'actions are'} ready — together they touch ${fmtMoney(total, sym)} of pipeline.` : 'All drafted actions are approved — ARIA will report back on replies.'} />
+        text={!actions.length ? 'No drafted actions right now — ARIA will add new ones as things change.' : left ? `${left} drafted ${left === 1 ? `action is ready — it touches` : 'actions are ready — together they touch'} ${fmtMoney(total, sym)} of pipeline.` : 'All drafted actions are approved — ARIA will report back on replies.'} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {actions.map((a) => {
           const [kl, kc] = KIND[a.kind];

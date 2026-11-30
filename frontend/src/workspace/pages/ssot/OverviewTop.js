@@ -18,12 +18,12 @@ export function TodaySummary({ actionsValue, actionsCount, onReview, onStuck }) 
           <p className="text-base md:text-lg leading-snug" style={{ fontFamily: T.serif, color: T.ink }} data-testid="today-summary-text">
             {short > 0 ? `You're ${short} ${M.L.leads} short of ${periodWord}'s target of ${M.targets.leads}` : `You've hit ${periodWord}'s ${M.L.lead} target`}, and{' '}
             {b.count} {M.L.deals} are stuck at {b.name} for {b.avgDays} days on average (target {b.target}).
-            {' '}{actionsCount ? `${actionsCount} drafted ${actionsCount === 1 ? 'action is' : 'actions are'} ready that touch ${fmtMoney(actionsValue, sym)} of pipeline.` : 'All drafted actions are done.'}
+            {' '}{actionsCount ? `${actionsCount} drafted ${actionsCount === 1 ? 'action is ready that touches' : 'actions are ready that touch'} ${fmtMoney(actionsValue, sym)} of pipeline.` : 'All drafted actions are done.'}
           </p>
           <div className="flex gap-2 mt-3 flex-wrap">
             <button onClick={onReview} data-testid="review-actions-btn" className="text-sm px-4 py-2 rounded-full inline-flex items-center gap-2"
               style={{ background: T.aria, color: '#fff', fontWeight: 600 }}>
-              Review {actionsCount} ready actions <ArrowRight size={14} />
+              Review {actionsCount} ready {actionsCount === 1 ? 'action' : 'actions'} <ArrowRight size={14} />
             </button>
             <button onClick={onStuck} data-testid="show-stuck-btn" className="text-sm px-4 py-2 rounded-full"
               style={{ background: T.card, color: T.ink, border: `1px solid ${T.line}`, fontWeight: 600 }}>

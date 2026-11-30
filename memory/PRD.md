@@ -2123,3 +2123,8 @@ User spec: 19 items in 5 groups (A1–A3, A4–A7, B8–B11, B12–B15, B16–B1
 ## B2B founder command center rework (iter180+, Nov 2026) — user spec in 11 sections
 Build order (review after each): 1 B2B default + tabs [DONE] → 2 ICP tab → 3 Accounts → 4 GTM Process map → 5 Pipeline → 6 Command Center founder view → 7 Channels/Team/Revenue → 8 visual system rules (headlines, click-through drawers+CSV, segment colours, jargon tooltips, shared filter bar in Copy link, source tags, animations, responsive).
 Supersedes the earlier B8–B19 list where overlapping. Data must stay consistent via storyBuilder (deals/contacts) and personalised from the company profile.
+
+## CURRENT DIRECTION (iter181, Nov 2026) — supersedes the B2B founder rework plan above
+User asked to rebuild /aria-demo as a generic founder SSOT (no real/named companies; "Your Company", "Company A…"). Choices: keep old personalised demo at /aria-demo/personalised; keep only "Book a walkthrough" from old header buttons; currency = symbol only; build all steps in one go.
+Status: all 7 steps built and tested (iteration_180/181).
+Backlog ideas: shared filter bar (segment/owner), mobile-friendly stage move on board cards (drawer select exists), richer Marketing (spend/CAC), real CRM connector (HubSpot/Pipedrive) feeding the same metrics.
