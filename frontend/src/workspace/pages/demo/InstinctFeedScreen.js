@@ -33,7 +33,7 @@ function seedRand(seed) {
   };
 }
 
-export default function InstinctFeedScreen({ templates, brand, mode, T, onNewCard }) {
+export default function InstinctFeedScreen({ templates, brand, mode, T, onNewCard, compact = false }) {
   const initialSeed = useMemo(() => hashSeed(brand?.companyName + mode), [brand, mode]);
   const [cards, setCards] = useState(() => initialCards(templates, brand, initialSeed));
   const [flashId, setFlashId] = useState(null);
@@ -67,6 +67,28 @@ export default function InstinctFeedScreen({ templates, brand, mode, T, onNewCar
   }, [brand, mode, templates]);
 
   const dismiss = (id) => setCards((prev) => prev.filter((c) => c.id !== id));
+
+  if (compact) {
+    return (
+      <div className="space-y-3" data-testid="live-signals">
+        <div className="flex items-center justify-between gap-2">
+          <div className="uppercase text-[11px] tracking-[0.14em]" style={{ color: T.accent, fontWeight: 600 }}>
+            Live signals
+          </div>
+          <div className="inline-flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-full"
+            style={{ background: T.accentSoft, color: T.accent, fontWeight: 600 }} data-testid="instinct-live-badge">
+            <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: T.accent }} />
+            {cards.length} streaming
+          </div>
+        </div>
+        <div className="space-y-3 lg:max-h-[1100px] lg:overflow-y-auto pr-1">
+          {cards.map((c) => (
+            <SignalCard key={c.id} card={c} flash={c.id === flashId} onDismiss={() => dismiss(c.id)} T={T} />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="pt-6 space-y-6" data-testid="screen-instinct">

@@ -2119,3 +2119,7 @@ User spec: 19 items in 5 groups (A1–A3, A4–A7, B8–B11, B12–B15, B16–B1
 - NEXT B8–B11: takeaway headline per tab, KPI tile context (period, benchmark, sparkline, source tag), click-through drawers with sortable/CSV tables (use story.deals), Data Health ↔ metric warnings, Instinct confidence hover (story.instinct[].why = [label, weight]).
 - THEN B8–B19 per user spec (headlines, KPI context+drawers+CSV, source tags + Data Health linkage, Channels scatter, Overview/Journey/Revenue upgrades, shared filters in URL, jargon tooltips, simplified Command Center, guided tour).
 - Key files: UniversalDemoDashboard.js, demoData/storyBuilder.js, pages/demo/*, backend/routes/demo_enrich.py + demo_profile.py.
+
+## B2B founder command center rework (iter180+, Nov 2026) — user spec in 11 sections
+Build order (review after each): 1 B2B default + tabs [DONE] → 2 ICP tab → 3 Accounts → 4 GTM Process map → 5 Pipeline → 6 Command Center founder view → 7 Channels/Team/Revenue → 8 visual system rules (headlines, click-through drawers+CSV, segment colours, jargon tooltips, shared filter bar in Copy link, source tags, animations, responsive).
+Supersedes the earlier B8–B19 list where overlapping. Data must stay consistent via storyBuilder (deals/contacts) and personalised from the company profile.

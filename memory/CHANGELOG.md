@@ -1332,3 +1332,8 @@ panel with Google Ads / Apollo / Serper / Website Pixel cards.
 - BrandLogo: object-contain, wider box for wordmarks, monogram on error/odd sizes/unreachable sites (backend returns logoUrl=null + generic profile, no LLM, when site can't be fetched). Scenario menu flips alignment to stay on-screen.
 - Share Your Profile: ProfileEditor (name, model, summary, products+prices, buyer titles, deal size, cycle, sample buyers) → POST /api/enrich/profile → ?profile=<id> (Mongo demo_profile_edits, 180-day TTL); GET /api/enrich/profile/{id}; Copy link carries it.
 - Tests: iteration_178 + iteration_179 (100% after fixes); backend/tests/test_iter179_demo_profile.py.
+
+## iter180 — B2B-first founder command center, step 1 of 8 — Nov 2026
+- Default mode always B2B (no auto-switch from profile). Header toggle replaced by "Business model: B2B ▾" menu (B2C/Hybrid secondary).
+- New tabs: Command Center · ICP · Accounts · Pipeline · GTM Process · Channels · Team · Revenue · Data Health. B2C hides ICP/Accounts/Pipeline/Team. `?tab=` deep link + Copy link carries tab.
+- Instinct Feed merged into Command Center right column ("Live signals", compact prop). Journey + Automation live in GTM Process (Process/Journey toggle). Pipeline temporarily hosts the old Overview. ICP/Accounts/Team show "Being built · step N" panels.

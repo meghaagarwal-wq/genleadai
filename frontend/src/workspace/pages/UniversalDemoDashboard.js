@@ -23,13 +23,13 @@ import {
   ArrowRight, TrendingUp, TrendingDown, CircleDot, Sparkles, Zap, Calendar,
   Database, Activity, Users, DollarSign, ChevronRight, Play, Pause,
   CheckCircle2, AlertTriangle, Clock, GitBranch, ArrowUpRight, Download,
-  ChevronDown, Home, Radar, Edit2, Link2, CalendarClock, Sun, Moon,
+  ChevronDown, Home, Edit2, Link2, CalendarClock, Sun, Moon, Check, Target, Building2, Layers,
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
-import { PERSONAS, PERSONA_ORDER, AUTOMATION_FLOWS } from '../demoData/mockPersonas';
+import { PERSONAS, AUTOMATION_FLOWS } from '../demoData/mockPersonas';
 import {
-  APPROVALS, INSTINCT_TEMPLATES, inferModeFromKeywords, inferICPFromKeywords,
+  APPROVALS, INSTINCT_TEMPLATES, inferICPFromKeywords,
 } from '../demoData/liveContent';
 import { buildStory, money, genericProfile } from '../demoData/storyBuilder';
 import PersonalizationOverlay from './demo/PersonalizationOverlay';
@@ -88,15 +88,17 @@ function applyThemeTokens(theme) {
 }
 
 const TABS = [
-  { key: 'command',    label: 'Command Center', icon: Home },
-  { key: 'instinct',   label: 'Instinct Feed',  icon: Radar },
-  { key: 'overview',   label: 'Overview',       icon: Sparkles },
-  { key: 'channels',   label: 'Channels',       icon: Activity },
-  { key: 'journey',    label: 'Journey',        icon: GitBranch },
-  { key: 'automation', label: 'Automation',     icon: Zap },
-  { key: 'revenue',    label: 'Revenue',        icon: DollarSign },
-  { key: 'health',     label: 'Data Health',    icon: Database },
+  { key: 'command',  label: 'Command Center', icon: Home },
+  { key: 'icp',      label: 'ICP',            icon: Target,     b2bOnly: true },
+  { key: 'accounts', label: 'Accounts',       icon: Building2,  b2bOnly: true },
+  { key: 'pipeline', label: 'Pipeline',       icon: Layers,     b2bOnly: true },
+  { key: 'gtm',      label: 'GTM Process',    icon: GitBranch },
+  { key: 'channels', label: 'Channels',       icon: Activity },
+  { key: 'team',     label: 'Team',           icon: Users,      b2bOnly: true },
+  { key: 'revenue',  label: 'Revenue',        icon: DollarSign },
+  { key: 'health',   label: 'Data Health',    icon: Database },
 ];
+const tabsFor = (mode) => TABS.filter((t) => mode !== 'b2c' || !t.b2bOnly);
 
 // ─── Scenario presets (revenue/orders multipliers per persona) ─────────
 const SCENARIOS = {
@@ -168,12 +170,15 @@ export default function UniversalDemoDashboard() {
   const profileEditParam = params.get('profile') || null;
   const brandOverride   = params.get('brand')   || null;
   const taglineOverride = params.get('tagline') || null;
-  const initialMode     = ['b2c', 'b2b', 'hybrid'].includes(params.get('mode')) ? params.get('mode') : 'b2c';
+  const initialMode     = ['b2c', 'b2b', 'hybrid'].includes(params.get('mode')) ? params.get('mode') : 'b2b';
   const initialScenario = Object.keys(SCENARIOS).includes(params.get('scenario')) ? params.get('scenario') : 'default';
 
   const [mode, setMode]         = useState(initialMode);
   const [scenario, setScenario] = useState(initialScenario);
-  const [tab, setTab]           = useState('command');
+  const [tab, setTab]           = useState(() => (tabsFor(initialMode).some((t) => t.key === params.get('tab')) ? params.get('tab') : 'command'));
+  useEffect(() => {
+    if (!tabsFor(mode).some((t) => t.key === tab)) setTab('command');
+  }, [mode, tab]);
   const [exporting, setExporting] = useState(false);
   const [showOverlay, setShowOverlay] = useState(!companyParam && !brandOverride);
   // enrichment holds the prospect's { companyName, tagline, logoUrl, keywords }.
@@ -240,25 +245,15 @@ export default function UniversalDemoDashboard() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyParam, apiUrl]);
 
-  // Auto-select mode from the company profile so the toggle always matches the data.
-  useEffect(() => {
-    if (!enrichment || params.get('mode')) return;
-    const inferred = enrichment.profile?.business_model || inferModeFromKeywords(enrichment.keywords);
-    if (inferred) setMode(inferred);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enrichment]);
-
   const profile = enrichment?.profile || null;
   const profileLoading = !!companyParam && !enrichment;
   const [showEditor, setShowEditor] = useState(false);
   const handleProfileSaved = useCallback((id, edited) => {
     setEnrichment((prev) => ({ ...(prev || {}), domain: edited.domain, profile: edited }));
-    setMode(edited.business_model);
     setParams((prev) => {
       const n = new URLSearchParams(prev);
       n.set('profile', id);
       n.set('company', edited.domain);
-      n.delete('mode');
       return n;
     }, { replace: true });
     setShowEditor(false);
@@ -331,8 +326,10 @@ export default function UniversalDemoDashboard() {
   const handleCopyLink = useCallback(() => {
     const u = new URL(window.location.href);
     // Ensure current state is captured even if the URL is stale
-    if (profile && mode === profile.business_model) u.searchParams.delete('mode');
+    if (mode === 'b2b') u.searchParams.delete('mode');
     else u.searchParams.set('mode', mode);
+    if (tab !== 'command') u.searchParams.set('tab', tab);
+    else u.searchParams.delete('tab');
     if (scenario && scenario !== 'default') u.searchParams.set('scenario', scenario);
     else u.searchParams.delete('scenario');
     if (enrichment?.domain) u.searchParams.set('company', enrichment.domain);
@@ -340,7 +337,7 @@ export default function UniversalDemoDashboard() {
     navigator.clipboard.writeText(u.toString());
     setLinkCopied(true);
     setTimeout(() => setLinkCopied(false), 1600);
-  }, [mode, scenario, enrichment, companyParam, profile]);
+  }, [mode, scenario, enrichment, companyParam, tab]);
 
   // iter176 — Book a walkthrough, passing the current demo URL + prospect
   // identity to Calendly so the booking form is prefilled.
@@ -524,42 +521,47 @@ export default function UniversalDemoDashboard() {
       {showEditor && profile && (
         <ProfileEditor profile={profile} apiUrl={apiUrl} onSaved={handleProfileSaved} onClose={() => setShowEditor(false)} T={T} />
       )}
-      <TabBar tab={tab} setTab={setTab} />
+      <TabBar tab={tab} setTab={setTab} mode={mode} />
       {profileLoading ? (
         <PersonalisingState domain={companyParam} />
       ) : (
       <main ref={captureRef} className="max-w-[1400px] mx-auto px-6 pb-16">
-        {tab === 'command'    && (
-          <>
-            <div className="pt-6"><AskAriaBar mode={mode} onAddAction={handleAddAction} T={T} overrideQA={story?.askAria} /></div>
-            <CommandCenterScreen
-              persona={persona}
-              approvals={approvals}
-              brand={brand}
-              savedMoney={savedMoney}
-              savedHours={savedHours}
-              approvedCount={impact.approved}
-              draftsWritten={impactBase.drafts + impact.sent + approvals.reduce((s, a) => s + (a.drafts?.length || 0), 0)}
-              onApprove={handleApprove}
-              T={T}
-            />
-          </>
+        {tab === 'command' && (
+          <div className="pt-6 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-6" data-testid="screen-command-center-layout">
+            <div className="min-w-0">
+              <AskAriaBar mode={mode} onAddAction={handleAddAction} T={T} overrideQA={story?.askAria} />
+              <CommandCenterScreen
+                persona={persona}
+                approvals={approvals}
+                brand={brand}
+                savedMoney={savedMoney}
+                savedHours={savedHours}
+                approvedCount={impact.approved}
+                draftsWritten={impactBase.drafts + impact.sent + approvals.reduce((s, a) => s + (a.drafts?.length || 0), 0)}
+                onApprove={handleApprove}
+                T={T}
+              />
+            </div>
+            <aside className="min-w-0">
+              <InstinctFeedScreen
+                compact
+                templates={story?.instinct || INSTINCT_TEMPLATES[mode] || INSTINCT_TEMPLATES.b2c}
+                brand={brand}
+                mode={mode}
+                onNewCard={handleNewSignal}
+                T={T}
+              />
+            </aside>
+          </div>
         )}
-        {tab === 'instinct'   && (
-          <InstinctFeedScreen
-            templates={story?.instinct || INSTINCT_TEMPLATES[mode] || INSTINCT_TEMPLATES.b2c}
-            brand={brand}
-            mode={mode}
-            onNewCard={handleNewSignal}
-            T={T}
-          />
-        )}
-        {tab === 'overview'   && <OverviewScreen persona={persona} />}
-        {tab === 'channels'   && <ChannelsScreen persona={persona} />}
-        {tab === 'journey'    && <JourneyScreen persona={persona} />}
-        {tab === 'automation' && <AutomationScreen persona={persona} />}
-        {tab === 'revenue'    && <RevenueScreen persona={persona} />}
-        {tab === 'health'     && <HealthScreen persona={persona} />}
+        {tab === 'icp'      && <UpcomingScreen title="Who we sell to" step={2} items={['ICP segment cards with buying committee, pains, triggers and fit score', 'Win rate × deal size bubble chart', 'Industry × company-size win heatmap', 'Persona coverage and ICP drift', 'Edit ICP panel that re-scores every account']} />}
+        {tab === 'accounts' && <UpcomingScreen title="Which companies matter" step={3} items={['Tier 1 / 2 / 3 pyramid', 'Account cards with fit, intent and next best action', 'Fit vs intent matrix', 'Account drawer with buying-committee map and engagement timeline']} />}
+        {tab === 'pipeline' && <OverviewScreen persona={persona} />}
+        {tab === 'gtm'      && <GtmScreen persona={persona} mode={mode} />}
+        {tab === 'channels' && <ChannelsScreen persona={persona} />}
+        {tab === 'team'     && <UpcomingScreen title="Team" step={7} items={['Rep cards with quota attainment', 'Capacity vs pipeline needed', 'Activity heatmap', "ARIA's contribution per rep"]} />}
+        {tab === 'revenue'  && <RevenueScreen persona={persona} />}
+        {tab === 'health'   && <HealthScreen persona={persona} />}
       </main>
       )}
     </div>
@@ -631,7 +633,7 @@ function TopBar({ mode, setMode, scenario, setScenario, brand, onExport, exporti
 
         <div className="flex items-center gap-2 flex-wrap">
           <ScenarioPicker scenario={scenario} setScenario={setScenario} />
-          {!loading && <IndustryModePill mode={mode} setMode={setMode} nativeMode={profile?.business_model} />}
+          {!loading && <BusinessModelMenu mode={mode} setMode={setMode} />}
           <button
             onClick={onToggleTheme}
             data-testid="theme-toggle"
@@ -822,38 +824,84 @@ function PersonalisedChip({ profile }) {
   );
 }
 
-function IndustryModePill({ mode, setMode, nativeMode }) {
+const MODEL_OPTIONS = [
+  { key: 'b2b', label: 'B2B', blurb: 'Selling to companies · full founder view' },
+  { key: 'b2c', label: 'B2C', blurb: 'Secondary · consumer brands' },
+  { key: 'hybrid', label: 'Hybrid', blurb: 'Secondary · companies and consumers' },
+];
+
+function BusinessModelMenu({ mode, setMode }) {
+  const [open, setOpen] = useState(false);
+  const [alignRight, setAlignRight] = useState(false);
+  const btnRef = useRef(null);
+  const toggle = () => {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (r) setAlignRight(r.left + 260 > window.innerWidth - 8);
+    setOpen((v) => !v);
+  };
   return (
-    <div
-      className="inline-flex items-center rounded-full p-1"
-      style={{ background: T.card, border: `1px solid ${T.line}` }}
-      role="tablist"
-      aria-label="Industry mode"
-      data-testid="industry-mode-toggle"
-    >
-      {PERSONA_ORDER.map((k) => {
-        const active = k === mode;
-        return (
-          <button
-            key={k}
-            onClick={() => setMode(k)}
-            role="tab"
-            aria-selected={active}
-            aria-pressed={active}
-            data-active={active ? 'true' : 'false'}
-            data-testid={`mode-${k}`}
-            className="px-4 py-1.5 rounded-full text-sm font-medium transition-all"
-            style={{
-              background: active ? T.accentDeep : 'transparent',
-              color: active ? '#fff' : T.muted,
-              boxShadow: active ? '0 1px 2px rgba(0,0,0,0.2)' : 'none',
-              fontWeight: active ? 600 : 500,
-            }}
-          >
-            {nativeMode && k !== nativeMode ? `Preview as ${PERSONAS[k].label}` : PERSONAS[k].label}
+    <div className="relative" data-testid="business-model-menu">
+      <button ref={btnRef} onClick={toggle} data-testid="business-model-btn"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs"
+        style={{ background: T.card, color: T.ink, border: `1px solid ${T.line}`, fontWeight: 600 }}>
+        <span style={{ color: T.muted, fontWeight: 500 }}>Business model:</span> {PERSONAS[mode].label}
+        <ChevronDown size={12} />
+      </button>
+      {open && (
+        <div className={`absolute ${alignRight ? 'right-0' : 'left-0'} mt-1.5 rounded-xl overflow-hidden z-40`}
+          style={{ background: T.card, border: `1px solid ${T.line}`, boxShadow: '0 10px 30px rgba(23,24,28,0.12)', width: 260, maxWidth: 'calc(100vw - 16px)' }}
+          data-testid="business-model-options">
+          {MODEL_OPTIONS.map((o, i) => (
+            <button key={o.key} onClick={() => { setMode(o.key); setOpen(false); }} data-testid={`mode-${o.key}`}
+              data-active={o.key === mode ? 'true' : 'false'}
+              className="w-full text-left px-3.5 py-2.5 flex items-start gap-2"
+              style={{ background: o.key === mode ? T.accentSoft : 'transparent', borderTop: i === 1 ? `1px solid ${T.line}` : 'none' }}>
+              <div className="flex-1">
+                <div className="text-sm" style={{ color: T.ink, fontWeight: 600 }}>{o.label}</div>
+                <div className="text-[11px]" style={{ color: T.muted }}>{o.blurb}</div>
+              </div>
+              {o.key === mode && <Check size={14} style={{ color: T.accent, marginTop: 3 }} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UpcomingScreen({ title, step, items }) {
+  return (
+    <div className="pt-6" data-testid="upcoming-screen">
+      <Card>
+        <div className="uppercase text-[11px] tracking-[0.14em] mb-2" style={{ color: T.accent, fontWeight: 600 }}>
+          Being built · step {step}
+        </div>
+        <div className="text-[22px] font-semibold" style={{ fontFamily: T.fontDisplay, color: T.ink }}>{title}</div>
+        <ul className="mt-4 space-y-2 text-sm" style={{ color: T.muted }}>
+          {items.map((it) => <li key={it} className="flex gap-2"><Check size={14} style={{ color: T.accent, marginTop: 3 }} />{it}</li>)}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+function GtmScreen({ persona, mode }) {
+  const [view, setView] = useState(mode === 'b2c' ? 'journey' : 'process');
+  const views = mode === 'b2c' ? [['journey', 'Journey view']] : [['process', 'Process view'], ['journey', 'Journey view']];
+  return (
+    <div data-testid="screen-gtm">
+      <div className="pt-6">
+      <div className="flex items-center gap-1 rounded-full p-1 w-fit" style={{ background: T.card, border: `1px solid ${T.line}` }}>
+        {views.map(([k, l]) => (
+          <button key={k} onClick={() => setView(k)} data-testid={`gtm-view-${k}`}
+            className="px-4 py-1.5 rounded-full text-sm"
+            style={{ background: view === k ? T.accentDeep : 'transparent', color: view === k ? '#fff' : T.muted, fontWeight: 600 }}>
+            {l}
           </button>
-        );
-      })}
+        ))}
+      </div>
+      </div>
+      {view === 'journey' ? <JourneyScreen persona={persona} /> : <AutomationScreen persona={persona} />}
     </div>
   );
 }
@@ -861,11 +909,11 @@ function IndustryModePill({ mode, setMode, nativeMode }) {
 // ─────────────────────────────────────────────────────────────────
 // Tab bar
 // ─────────────────────────────────────────────────────────────────
-function TabBar({ tab, setTab }) {
+function TabBar({ tab, setTab, mode }) {
   return (
     <div className="w-full border-b" style={{ borderColor: T.line, background: T.canvas }}>
       <div className="max-w-[1400px] mx-auto px-6 flex items-center gap-1 overflow-x-auto">
-        {TABS.map(({ key, label, icon: Icon }) => {
+        {tabsFor(mode).map(({ key, label, icon: Icon }) => {
           const active = tab === key;
           return (
             <button
@@ -1165,7 +1213,7 @@ function JourneyScreen({ persona }) {
         eyebrow="Account journey"
         title={persona.journeyAccount ? `${persona.key === 'b2c' ? persona.journeyAccount.name : persona.journeyAccount.company} · 32 touchpoints, first touch to advocacy` : '32 touchpoints, first touch to advocacy'}
         sub={persona.cycle
-          ? `${persona.key === 'b2c' ? persona.journeyAccount.company : `${persona.journeyAccount.name} (${persona.journeyAccount.role})`}. ${persona.key === 'b2c' ? 'First purchase' : 'Contract signed'} on day ${persona.cycle} — the same ${persona.cycle}-day median cycle shown on Overview.`
+          ? `${persona.key === 'b2c' ? persona.journeyAccount.company : `${persona.journeyAccount.name} (${persona.journeyAccount.role})`}. ${persona.key === 'b2c' ? 'First purchase' : 'Contract signed'} on day ${persona.cycle} — the same ${persona.cycle}-day median cycle shown on the Command Center.`
           : 'Every signal ARIA reads or emits across the buyer path.'}
       />
 
