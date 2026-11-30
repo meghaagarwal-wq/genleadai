@@ -40,6 +40,12 @@ def test_enrich_nonexistent(s):
     txt = str(p).lower()
     for w in BANNED:
         assert w not in txt, w
+    # iter179 fix — unreachable site -> deterministic generic profile, no logo
+    d = r.json()
+    assert p["source"] == "generic"
+    assert d.get("logoUrl") is None
+    r2 = s.get(f"{BASE_URL}/api/enrich", params={"domain": "nonexistent-zzqq-company.com"}, timeout=60)
+    assert r2.json()["profile"] == p
 
 
 # Share-your-profile save + fetch round trip

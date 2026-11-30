@@ -126,7 +126,7 @@ function buildJourney(mode, p, cycle) {
   const prod = p.products[0]?.name || 'core offer';
   const prod2 = p.products[1]?.name || prod;
   const trig = p.trigger_events[0] || 'buying signal';
-  const rows = {
+  const raw = {
     b2b: [['LinkedIn view', 'LinkedIn', 'Awareness'], ['Ad click', 'LinkedIn Ads', 'Awareness'], [`Signal: ${trig}`, 'ARIA', 'Awareness'],
       [`${prod} page visit`, 'Web', 'Consideration'], ['Case study download', 'Web', 'Consideration'], ['Nurture email 1', 'Email', 'Consideration'],
       ['Cold email opened', 'Email', 'Consideration'], ['Cold email reply', 'Email', 'Consideration'], ['Pricing page revisit', 'Web', 'Consideration'],
@@ -161,7 +161,10 @@ function buildJourney(mode, p, cycle) {
       ['Account intro', 'ARIA', 'Consideration'], ['Account onboarding', 'System', 'Onboarding'], ['Volume tier upgrade', 'ARIA', 'Expansion'],
       ['Second location', 'Store', 'Expansion'], ['Testimonial recorded', 'ARIA', 'Advocacy']],
   }[mode];
-  const closeIdx = { b2b: 22, b2c: 11, hybrid: 11 }[mode];
+  // Keep each stage's touchpoints contiguous so numbering reads in order.
+  const order = [...new Set(raw.map((r) => r[2]))];
+  const rows = order.flatMap((st) => raw.filter((r) => r[2] === st));
+  const closeIdx = rows.findIndex((r) => r[0] === { b2b: 'Contract signed', b2c: 'Purchase', hybrid: 'Trial order' }[mode]);
   // Post-close spacing shrinks for long cycles so the whole journey stays inside ~17 months.
   const step = Math.max(1, Math.min(cycle * 0.6, (510 - cycle) / (rows.length - 1 - closeIdx)));
   const offs = rows.map((_, i) => (i <= closeIdx ? Math.round((i / closeIdx) * cycle) : Math.round(cycle + (i - closeIdx) * step)));

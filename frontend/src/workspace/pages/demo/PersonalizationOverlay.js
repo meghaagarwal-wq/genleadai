@@ -35,6 +35,13 @@ export default function PersonalizationOverlay({ open, onCancel, onComplete, api
     }
   }, [open]);
 
+  useEffect(() => {
+    if (!open || phase !== 'input') return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onCancel && onCancel(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, phase, onCancel]);
+
   async function startScan(rawDomain) {
     if (!rawDomain || phase !== 'input') return;
     setPhase('scanning');

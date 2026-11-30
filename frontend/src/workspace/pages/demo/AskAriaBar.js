@@ -31,8 +31,8 @@ export default function AskAriaBar({ mode, onAddAction, T, overrideQA }) {
       id: `ask-${Date.now()}`,
       ...reply.action,
     };
-    onAddAction && onAddAction(card);
-    setAdded(true);
+    const ok = onAddAction ? onAddAction(card) : true;
+    setAdded(ok === false ? 'dup' : true);
     // Auto-close after 900ms so the "sent" feedback is felt
     setTimeout(() => setOpen(false), 900);
   };
@@ -114,7 +114,7 @@ export default function AskAriaBar({ mode, onAddAction, T, overrideQA }) {
                     className="text-sm inline-flex items-center gap-1.5 px-3 py-2 rounded-lg font-semibold transition-all active:scale-95 disabled:opacity-70"
                     style={{ background: added ? T.success : T.accent, color: '#fff' }}
                   >
-                    {added ? <><Check size={14} strokeWidth={3} /> Added to Approvals</> : <><Plus size={14} strokeWidth={2.5} /> Add to Approvals</>}
+                    {added ? <><Check size={14} strokeWidth={3} /> {added === 'dup' ? 'Already in your approvals' : 'Added to Approvals'}</> : <><Plus size={14} strokeWidth={2.5} /> Add to Approvals</>}
                   </button>
                 </div>
               </div>

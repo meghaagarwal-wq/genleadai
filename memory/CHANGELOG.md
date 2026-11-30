@@ -1325,3 +1325,10 @@ panel with Google Ads / Apollo / Serper / Website Pixel cards.
 - frontend/src/workspace/demoData/storyBuilder.js: buildStory(profile, mode, scenario) generates persona (KPIs, channels, sankey, journey, automations, products, cohorts on last 6 quarters, data health), approvals, instinct signals, Ask ARIA answers.
 - Mode auto-selects from profile; other modes labelled "Preview as X"; "Personalised from <domain>" chip with summary; loading state instead of sample flash; overlay waits for profile.
 - Verified: spatiotech.ai (B2B), allbirds.com (B2C), thoughtbot.com (B2B services) — zero banned words across all tabs and preview modes.
+
+## iter179 — /aria-demo Group 2 (A4–A7) + Share Your Profile — Nov 2026
+- storyBuilder: one deal record per named contact (state, value, owner, days in stage, last touch) reused by approvals, Instinct Feed, Ask ARIA; KPIs derived from the sankey funnel (SQL rate, win rate, open pipeline); New ARR = channel sum = product sum; 30-day chart sums to its stated total with real dates; Journey = the renewal account's real dated path, contract signed on day = cycle KPI, span capped to ~17 months; cohorts = last 6 quarters (Q0..Q+5, monotonic).
+- ARIA Impact = banked base + value of actions approved in this session; no timers; 700ms count-up + "+$X" badge; actions approved / drafts written stats; Ask ARIA dedupes by dealId ("Already in your approvals").
+- BrandLogo: object-contain, wider box for wordmarks, monogram on error/odd sizes/unreachable sites (backend returns logoUrl=null + generic profile, no LLM, when site can't be fetched). Scenario menu flips alignment to stay on-screen.
+- Share Your Profile: ProfileEditor (name, model, summary, products+prices, buyer titles, deal size, cycle, sample buyers) → POST /api/enrich/profile → ?profile=<id> (Mongo demo_profile_edits, 180-day TTL); GET /api/enrich/profile/{id}; Copy link carries it.
+- Tests: iteration_178 + iteration_179 (100% after fixes); backend/tests/test_iter179_demo_profile.py.

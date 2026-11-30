@@ -396,4 +396,4 @@ def get_profile_edit(edit_id: str):
     doc = _edits_col.find_one({"_id": edit_id[:32]})
     if not doc:
         raise HTTPException(status_code=404, detail="Profile not found")
-    return {"id": doc["_id"], "domain": doc["domain"], "profile": doc["profile"]}
+    return {"id": str(doc["_id"]), "domain": doc["domain"], "profile": doc["profile"]}

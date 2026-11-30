@@ -321,8 +321,9 @@ export default function UniversalDemoDashboard() {
   const handleAddAction = useCallback((card) => {
     setTab('command');
     if (card.dealId && (approvedDeals.current.has(card.dealId)
-        || approvalsRef.current.some((a) => a.dealId === card.dealId))) return;
+        || approvalsRef.current.some((a) => a.dealId === card.dealId))) return false;
     setApprovals((prev) => [{ ...card, id: card.id || `ask-${Date.now()}`, _new: true }, ...prev]);
+    return true;
   }, []);
 
   // iter174 — Copy shareable demo link with current mode/scenario/company.
