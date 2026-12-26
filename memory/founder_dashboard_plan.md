@@ -44,3 +44,13 @@ Gaps found in existing engine:
 - Engine sends autonomously; founder rules say outward customer messages need approval.
 - Existing "Pipeline" view is a kanban of steps per channel, not accounts.
 New: Accounts board (journey_stage on fd journey state, never CRM stage), stop_all_channels(), task creation, reply pause for email.
+
+## User answers (2026-12-26)
+1. B2B revenue = won date; "no signed agreement" is a flag.
+2. Ads + CRM hourly; nightly re-read of last 30 days.
+3. Founder-dashboard B2B/hybrid journeys: every email + WhatsApp waits for approval. Existing and B2C journeys unchanged.
+4. WhatsApp consent everywhere: consent_whatsapp true OR messaged us first on WhatsApp OR stored opt-in record covering WhatsApp; opt-out always wins. Show leads-that-would-stop by workspace and WAIT for yes before enabling for existing journeys.
+5. Reply pauses whole company (CRM company or business email domain; never free-mail domains). Ignore out-of-office. "No" stops that person on all channels; colleagues stay paused until reviewed.
+6. HubSpot first in 1B.
+Corrections: ₹14.0 L = "Existing customers" row, separate from "Unknown"; channels + existing + unknown = total. Hide late-invoice and late-delivery decisions until Phase 3. Deal activity from CSV in 1A; missing = "not tracked".
+Split: 1A-1 (data model, calc, checks, CSV import, Today/Channels/Pipeline/Sources) then STOP; 1A-2 (5 journey engine fixes + tests, then Journey tab) then STOP.
