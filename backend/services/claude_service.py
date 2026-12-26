@@ -74,6 +74,7 @@ class TaskType(str, Enum):
     KNOWLEDGE_RETRIEVAL    = "knowledge_retrieval"     # → haiku,  30s
     SALES_COACH            = "sales_coach"             # → haiku,  30s · iter150-B
     DEMO_PROFILE           = "demo_profile"            # → sonnet, 60s · /aria-demo company profile
+    FOUNDER_EXPLAIN        = "founder_explain"         # → haiku,  30s · founder dashboard text (placeholders only)
 
 
 _TASK_ROUTING: Dict[TaskType, Dict[str, Any]] = {
@@ -89,6 +90,7 @@ _TASK_ROUTING: Dict[TaskType, Dict[str, Any]] = {
     TaskType.KNOWLEDGE_RETRIEVAL:   {"model": MODEL_HAIKU,  "timeout": 30},
     TaskType.SALES_COACH:           {"model": MODEL_HAIKU,  "timeout": 30},
     TaskType.DEMO_PROFILE:          {"model": MODEL_SONNET, "timeout": 60},
+    TaskType.FOUNDER_EXPLAIN:       {"model": MODEL_HAIKU,  "timeout": 30},
 }
 
 

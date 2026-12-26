@@ -71,6 +71,7 @@ import AutomationLogs from './workspace/pages/AutomationLogs';
 import Campaigns from './workspace/pages/Campaigns';
 import Accounts from './workspace/pages/Accounts';
 import TouchpointMap from './workspace/pages/TouchpointMap';
+import FounderDashboard, { FounderLanding } from './workspace/pages/founder/FounderDashboard';
 import Tasks from './workspace/pages/Tasks';
 import Team from './workspace/pages/Team';
 import Settings from './workspace/pages/Settings';
@@ -265,7 +266,9 @@ function App() {
                       <ProtectedRoute>
                         <AppLayout>
                           <Routes>
-                            <Route path="/" element={<DashboardRouter />} />
+                            <Route path="/" element={<FounderLanding fallback={<DashboardRouter />} />} />
+                            <Route path="/founder" element={<Navigate to="/app/founder/today" replace />} />
+                            <Route path="/founder/:tab" element={<FounderDashboard />} />
                             <Route path="/demo" element={<UniversalDemoDashboard />} />
                             <Route path="/command-center-legacy" element={<CommandCenter />} />
                             <Route path="/dashboard/automation" element={<B2CDashboard />} />

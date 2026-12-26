@@ -206,6 +206,7 @@ def register_all_routes(app: FastAPI) -> None:
 
     # iter174 — Demo session recording upload + share
     from .demo_recording import router as demo_recording_router
+    from .founder import router as founder_router
 
     # iter176 — Demo analytics (view logs)
     from .demo_analytics import router as demo_analytics_router
@@ -281,5 +282,6 @@ def register_all_routes(app: FastAPI) -> None:
         demo_enrich_router,
         demo_recording_router,
         demo_analytics_router,
+        founder_router,
     ):
         app.include_router(router)

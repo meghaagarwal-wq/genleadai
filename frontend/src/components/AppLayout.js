@@ -23,6 +23,7 @@ import {
   Plug, ChartLineUp, GearSix, SignOut, List, X, MagnifyingGlass,
   CaretDown, Buildings, CalendarBlank, Robot, Sun, Moon, MapTrifold, CheckCircle,
   Sparkle, ArrowsClockwise, Presentation,
+  Gauge,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
@@ -398,11 +399,18 @@ const AppLayout = ({ children }) => {
 
   // iter119 — pending approval count for the sidebar badge (polled every 60s)
   const [approvalsCount, setApprovalsCount] = useState(0);
+  const [founderOn, setFounderOn] = useState(false);
+  useEffect(() => {
+    api.get('/api/founder/context').then((r) => setFounderOn(!!r.data?.settings?.enabled)).catch(() => setFounderOn(false));
+  }, [workspaceType]);
 
   // iter141 — V6/V11: Approvals nav item only injected when pending > 0.
   // Inserted right after Conversations (index 3 in the spec order).
   const visibleNav = (() => {
-    const base = NAV_PRIMARY.filter((item) => !item.modes || item.modes.includes(workspaceType));
+    const base = [
+      ...(founderOn ? [{ to: '/app/founder/today', label: 'Founder dashboard', icon: Gauge }] : []),
+      ...NAV_PRIMARY.filter((item) => !item.modes || item.modes.includes(workspaceType)),
+    ];
     if (approvalsCount > 0) {
       const idx = base.findIndex((n) => n.to === '/app/conversations');
       const insertAt = idx >= 0 ? idx + 1 : 4;
