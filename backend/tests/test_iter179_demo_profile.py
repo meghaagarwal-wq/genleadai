@@ -97,3 +97,35 @@ def test_profile_edit_sanitizes(s):
     assert 1 <= p["cycle_days"] <= 365
     assert p["acv"] >= 10
     assert len(p["products"]) >= 1 and len(p["contacts"]) >= 6
+
+
+# ── Claude move: failure and bad output fall back exactly as before ──
+def test_build_profile_falls_back_when_claude_fails(monkeypatch):
+    from routes import demo_profile
+
+    async def boom(**kw):
+        raise RuntimeError("claude down")
+    monkeypatch.setattr(demo_profile, "claude_call", boom)
+    assert demo_profile.build_profile("Acme", "acme.com", None, None, None) is None
+
+
+def test_build_profile_rejects_non_object(monkeypatch):
+    from routes import demo_profile
+
+    async def as_list(**kw):
+        return ["not", "a", "profile"]
+    monkeypatch.setattr(demo_profile, "claude_call", as_list)
+    assert demo_profile.build_profile("Acme", "acme.com", None, None, None) is None
+
+
+def test_build_profile_uses_claude_wrapper(monkeypatch):
+    from routes import demo_profile
+    seen = {}
+
+    async def fake(**kw):
+        seen.update(kw)
+        return {"business_model": "b2c", "name": "Acme", "products": [{"name": "Widget", "price": 20}]}
+    monkeypatch.setattr(demo_profile, "claude_call", fake)
+    p = demo_profile.build_profile("Acme", "acme.com", "t", "d", "body")
+    assert seen["task_type"] == demo_profile.TaskType.DEMO_PROFILE and seen["response_format"] == "json"
+    assert p["source"] == "llm" and p["business_model"] == "b2c" and p["version"] == demo_profile.PROFILE_VERSION

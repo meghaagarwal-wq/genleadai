@@ -2,14 +2,12 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 from typing import Optional
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+from services.claude_service import TaskType, claude_call
 
 PROFILE_VERSION = 4
-PROFILE_MODEL = "gpt-4.1"
 
 _SYSTEM = """You are a B2B sales-intelligence analyst. From a company's homepage
 content you produce a STRICT JSON profile used to generate realistic sample
@@ -51,11 +49,14 @@ def build_profile(company_name: str, domain: str, title: Optional[str],
               f"Meta description: {description or '-'}\nPage text:\n{(body_text or '')[:4000]}\n\n"
               f"If the page text is empty, infer from the domain name. Return JSON with schema:\n{_SCHEMA}")
     try:
-        chat = LlmChat(api_key=api_key, session_id=f"profile-{domain}-v{PROFILE_VERSION}",
-                       system_message=_SYSTEM).with_model("openai", PROFILE_MODEL)
-        text = asyncio.run(chat.send_message(UserMessage(text=prompt)))
-        data = json.loads(text[text.find("{"): text.rfind("}") + 1])
+        data = asyncio.run(claude_call(
+            task_type=TaskType.DEMO_PROFILE, system=_SYSTEM, prompt=prompt,
+            session_id=f"profile-{domain}-v{PROFILE_VERSION}", response_format="json",
+            sanitize_user_input=True, max_retries=2,
+        ))
     except Exception:
+        return None
+    if not isinstance(data, dict):
         return None
     return sanitize(data, company_name, domain, source="llm")
 
