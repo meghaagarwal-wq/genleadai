@@ -1,0 +1,126 @@
+EEEEEEEE                                                                 [100%]
+==================================== ERRORS ====================================
+___ ERROR at setup of TestDeploymentsSetupRollup.test_list_deployments_shape ___
+
+    @pytest.fixture(scope="module", autouse=True)
+    def _check_real_keys_present():
+        sh = _db["pt_integrations"].find_one({"name": "saleshandy"}) or {}
+        ll = _db["pt_integrations"].find_one({"name": "lemlist"}) or {}
+>       assert sh.get("api_key"), "saleshandy api_key missing in pt_integrations (must not be dropped)"
+E       AssertionError: saleshandy api_key missing in pt_integrations (must not be dropped)
+E       assert None
+E        +  where None = <built-in method get of dict object at 0xfd4d2dd23700>('api_key')
+E        +    where <built-in method get of dict object at 0xfd4d2dd23700> = {}.get
+
+tests/test_iter88_real_keys_setup_health_deployments.py:48: AssertionError
+_ ERROR at setup of TestDeploymentsSetupRollup.test_only_pietential_credits_saleshandy_lemlist _
+
+    @pytest.fixture(scope="module", autouse=True)
+    def _check_real_keys_present():
+        sh = _db["pt_integrations"].find_one({"name": "saleshandy"}) or {}
+        ll = _db["pt_integrations"].find_one({"name": "lemlist"}) or {}
+>       assert sh.get("api_key"), "saleshandy api_key missing in pt_integrations (must not be dropped)"
+E       AssertionError: saleshandy api_key missing in pt_integrations (must not be dropped)
+E       assert None
+E        +  where None = <built-in method get of dict object at 0xfd4d2dd23700>('api_key')
+E        +    where <built-in method get of dict object at 0xfd4d2dd23700> = {}.get
+
+tests/test_iter88_real_keys_setup_health_deployments.py:48: AssertionError
+_ ERROR at setup of TestLeadMagnetSendBranches.test_send_lead_magnet_failure_branch _
+
+    @pytest.fixture(scope="module", autouse=True)
+    def _check_real_keys_present():
+        sh = _db["pt_integrations"].find_one({"name": "saleshandy"}) or {}
+        ll = _db["pt_integrations"].find_one({"name": "lemlist"}) or {}
+>       assert sh.get("api_key"), "saleshandy api_key missing in pt_integrations (must not be dropped)"
+E       AssertionError: saleshandy api_key missing in pt_integrations (must not be dropped)
+E       assert None
+E        +  where None = <built-in method get of dict object at 0xfd4d2dd23700>('api_key')
+E        +    where <built-in method get of dict object at 0xfd4d2dd23700> = {}.get
+
+tests/test_iter88_real_keys_setup_health_deployments.py:48: AssertionError
+_ ERROR at setup of TestRegressionIter80To87.test_iter80_login_rate_limit_429 __
+
+    @pytest.fixture(scope="module", autouse=True)
+    def _check_real_keys_present():
+        sh = _db["pt_integrations"].find_one({"name": "saleshandy"}) or {}
+        ll = _db["pt_integrations"].find_one({"name": "lemlist"}) or {}
+>       assert sh.get("api_key"), "saleshandy api_key missing in pt_integrations (must not be dropped)"
+E       AssertionError: saleshandy api_key missing in pt_integrations (must not be dropped)
+E       assert None
+E        +  where None = <built-in method get of dict object at 0xfd4d2dd23700>('api_key')
+E        +    where <built-in method get of dict object at 0xfd4d2dd23700> = {}.get
+
+tests/test_iter88_real_keys_setup_health_deployments.py:48: AssertionError
+_ ERROR at setup of TestRegressionIter80To87.test_iter83_saleshandy_no_raw_json_leak _
+
+    @pytest.fixture(scope="module", autouse=True)
+    def _check_real_keys_present():
+        sh = _db["pt_integrations"].find_one({"name": "saleshandy"}) or {}
+        ll = _db["pt_integrations"].find_one({"name": "lemlist"}) or {}
+>       assert sh.get("api_key"), "saleshandy api_key missing in pt_integrations (must not be dropped)"
+E       AssertionError: saleshandy api_key missing in pt_integrations (must not be dropped)
+E       assert None
+E        +  where None = <built-in method get of dict object at 0xfd4d2dd23700>('api_key')
+E        +    where <built-in method get of dict object at 0xfd4d2dd23700> = {}.get
+
+tests/test_iter88_real_keys_setup_health_deployments.py:48: AssertionError
+_ ERROR at setup of TestRegressionIter80To87.test_iter84_pt_email_endpoints_gated_for_sales_rep _
+
+    @pytest.fixture(scope="module", autouse=True)
+    def _check_real_keys_present():
+        sh = _db["pt_integrations"].find_one({"name": "saleshandy"}) or {}
+        ll = _db["pt_integrations"].find_one({"name": "lemlist"}) or {}
+>       assert sh.get("api_key"), "saleshandy api_key missing in pt_integrations (must not be dropped)"
+E       AssertionError: saleshandy api_key missing in pt_integrations (must not be dropped)
+E       assert None
+E        +  where None = <built-in method get of dict object at 0xfd4d2dd23700>('api_key')
+E        +    where <built-in method get of dict object at 0xfd4d2dd23700> = {}.get
+
+tests/test_iter88_real_keys_setup_health_deployments.py:48: AssertionError
+_ ERROR at setup of TestRegressionIter80To87.test_iter86_setup_health_accessible_to_sales_rep _
+
+    @pytest.fixture(scope="module", autouse=True)
+    def _check_real_keys_present():
+        sh = _db["pt_integrations"].find_one({"name": "saleshandy"}) or {}
+        ll = _db["pt_integrations"].find_one({"name": "lemlist"}) or {}
+>       assert sh.get("api_key"), "saleshandy api_key missing in pt_integrations (must not be dropped)"
+E       AssertionError: saleshandy api_key missing in pt_integrations (must not be dropped)
+E       assert None
+E        +  where None = <built-in method get of dict object at 0xfd4d2dd23700>('api_key')
+E        +    where <built-in method get of dict object at 0xfd4d2dd23700> = {}.get
+
+tests/test_iter88_real_keys_setup_health_deployments.py:48: AssertionError
+_ ERROR at setup of TestSetupHealthPietential.test_setup_health_tenant_scoping_excludes_other_tenants _
+
+    @pytest.fixture(scope="module", autouse=True)
+    def _check_real_keys_present():
+        sh = _db["pt_integrations"].find_one({"name": "saleshandy"}) or {}
+        ll = _db["pt_integrations"].find_one({"name": "lemlist"}) or {}
+>       assert sh.get("api_key"), "saleshandy api_key missing in pt_integrations (must not be dropped)"
+E       AssertionError: saleshandy api_key missing in pt_integrations (must not be dropped)
+E       assert None
+E        +  where None = <built-in method get of dict object at 0xfd4d2dd23700>('api_key')
+E        +    where <built-in method get of dict object at 0xfd4d2dd23700> = {}.get
+
+tests/test_iter88_real_keys_setup_health_deployments.py:48: AssertionError
+=============================== warnings summary ===============================
+tests/test_iter88_real_keys_setup_health_deployments.py::TestSetupHealthPietential::test_setup_health_tenant_scoping_excludes_other_tenants
+  /root/.venv/lib/python3.11/site-packages/starlette/formparsers.py:12: PendingDeprecationWarning: Please use `import python_multipart` instead.
+    import multipart
+
+tests/test_iter88_real_keys_setup_health_deployments.py::TestSetupHealthPietential::test_setup_health_tenant_scoping_excludes_other_tenants
+  /root/.venv/lib/python3.11/site-packages/passlib/utils/__init__.py:854: DeprecationWarning: 'crypt' is deprecated and slated for removal in Python 3.13
+    from crypt import crypt as _crypt
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestDeploymentsSetupRollup::test_list_deployments_shape
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestDeploymentsSetupRollup::test_only_pietential_credits_saleshandy_lemlist
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestLeadMagnetSendBranches::test_send_lead_magnet_failure_branch
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestRegressionIter80To87::test_iter80_login_rate_limit_429
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestRegressionIter80To87::test_iter83_saleshandy_no_raw_json_leak
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestRegressionIter80To87::test_iter84_pt_email_endpoints_gated_for_sales_rep
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestRegressionIter80To87::test_iter86_setup_health_accessible_to_sales_rep
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestSetupHealthPietential::test_setup_health_tenant_scoping_excludes_other_tenants
+2 warnings, 8 errors in 0.39s

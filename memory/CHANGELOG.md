@@ -1343,3 +1343,12 @@ panel with Google Ads / Apollo / Serper / Website Pixel cards.
 - Data: demoData/ssotData.js `buildSsot(mode, period)` generates 142 leads / 45 open deals ($486K) / 4 won ($58K) / 38 days from one record set; `metrics(ssot, deals)` derives board columns, bottleneck, funnel (live won count + added deals), conversion, won-by-source. B2C variant (enquiries, smaller values). Periods: this month / last month (131 leads). 7-month history arrays.
 - UI: pages/ssot/{ui,OverviewTop,PipelineBoard,OverviewBottom,OtherTabs}.js. Header: logo placeholder, Your Company, B2B/B2C, period, currency (symbol only, localStorage), Export PDF, Book a walkthrough, Ask ARIA. Tabs: Overview · CRM pipeline · Ideal customers · Sales process · Marketing · Revenue · Data health. Every number opens a sortable/CSV records drawer; draggable board, add deal, deal drawer; editable ICP; 3 ARIA actions (vanish when their deal moves); process map with bottleneck.
 - Tests: iteration_180 (95%) → fixes → iteration_181 (10/10) + final copy fixes.
+
+## 2026-12-26 — Founder dashboard preparation (Phase 1 NOT approved yet)
+- 6834a7d removed exports/emergent_backup DB dump; .gitignore blocks *.bson, dumps
+- 20e4657 user's per-channel consent patch applied as-is
+- 131f371 fixes: outreach email gate (can_send_email), send_email_safe import, legacy email backlog held (GET /api/outreach/email-backlog), normalize_channel() in services/lead_channels.py, consent_history + attribution_history append-only, GET /api/lead-capture/consent-held, /pulse + /recent master_admin only, /demo-recording/send signed-in + rate limited + escaped
+- 2b51a19 demo profiler GPT-4.1 -> Claude via claude_call(TaskType.DEMO_PROFILE); check_v10 passes
+- Old leads NOT re-labelled: preview script backend/scripts/preview_channel_normalization.py (read-only)
+- Test suite is dominated by login rate limit (10/min) cascades; rerun failing files one by one with 65s gaps
+- Next: wait for "approve 1A"

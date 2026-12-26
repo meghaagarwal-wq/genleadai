@@ -1,0 +1,612 @@
+{
+ "freshworks.com": {
+  "seconds": 4.1,
+  "profile": {
+   "version": 4,
+   "source": "llm",
+   "domain": "freshworks.com",
+   "name": "Freshworks",
+   "summary": "Freshworks delivers cloud-based customer engagement and IT service software to mid-market and enterprise businesses.",
+   "industry": "customer-support-and-it-service-software",
+   "industry_label": "Customer Support Software",
+   "business_model": "b2b",
+   "products": [
+    {
+     "name": "Freshdesk",
+     "description": "Omnichannel customer support platform for managing tickets, automations, and customer communication.",
+     "price": 24000
+    },
+    {
+     "name": "Freshservice",
+     "description": "Cloud-based IT service management (ITSM) solution for automating service requests and incident management.",
+     "price": 36000
+    },
+    {
+     "name": "Freshsales",
+     "description": "CRM software with built-in email, phone, activity capture, and pipeline management.",
+     "price": 27000
+    },
+    {
+     "name": "Freshmarketer",
+     "description": "Marketing automation platform for email campaigns, journey builders, and customer segmentation.",
+     "price": 18000
+    }
+   ],
+   "personas": [
+    "IT director",
+    "customer support manager",
+    "sales operations lead"
+   ],
+   "contacts": [
+    {
+     "name": "Josefina Munroe",
+     "role": "IT Director",
+     "company": "Oracleen"
+    },
+    {
+     "name": "Fahad Al-Masri",
+     "role": "Customer Experience Manager",
+     "company": "Kryptonex"
+    },
+    {
+     "name": "Sophie Zhang",
+     "role": "Sales Operations Lead",
+     "company": "BlueHorizon Digital"
+    },
+    {
+     "name": "Daniel Achike",
+     "role": "Head of Service Management",
+     "company": "VantageCore Solutions"
+    },
+    {
+     "name": "Thomas M\u00fcller",
+     "role": "Support Center Manager",
+     "company": "TechNova Systems"
+    },
+    {
+     "name": "Maya Bhattacharya",
+     "role": "CRM Administrator",
+     "company": "OrnateCloud"
+    }
+   ],
+   "accounts": [
+    "Oracleen",
+    "Kryptonex",
+    "BlueHorizon Digital",
+    "VantageCore Solutions",
+    "TechNova Systems",
+    "OrnateCloud"
+   ],
+   "team": [
+    {
+     "name": "Nia Alvarez",
+     "role": "Account Executive"
+    },
+    {
+     "name": "Ankit Suresh",
+     "role": "Solutions Consultant"
+    },
+    {
+     "name": "Charlotte Evans",
+     "role": "Customer Success Manager"
+    }
+   ],
+   "pain_points": [
+    "fragmented customer communications",
+    "manual ticket routing delays",
+    "lack of IT service automation"
+   ],
+   "competitor_types": [
+    "customer support SaaS vendors",
+    "enterprise helpdesk platforms"
+   ],
+   "value_prop": "unify customer engagement and IT workflows on one intuitive cloud platform",
+   "proof_point": "improved first response time by 55% in six months",
+   "trigger_events": [
+    "opened new customer support center",
+    "launched new SaaS product line",
+    "underwent digital transformation",
+    "invested in IT automation solutions"
+   ],
+   "automation_flows": [
+    "lead qualification and assignment",
+    "demo request follow-up sequences",
+    "churn risk detection campaign",
+    "trial user onboarding workflow",
+    "ticket escalation notifications"
+   ],
+   "buyer_noun": "operations leaders",
+   "unit_noun": "departments",
+   "acv": 24000,
+   "cycle_days": 58
+  }
+ },
+ "zerodha.com": {
+  "seconds": 3.6,
+  "profile": {
+   "version": 4,
+   "source": "llm",
+   "domain": "zerodha.com",
+   "name": "Zerodha",
+   "summary": "Zerodha provides online brokerage services and trading platforms for individual investors and institutions.",
+   "industry": "online-brokerage-stock-trading",
+   "industry_label": "Online Brokerage Platform",
+   "business_model": "b2c",
+   "products": [
+    {
+     "name": "Kite Trading Platform",
+     "description": "Web and mobile trading platform for equities, F&O, commodities, and currencies.",
+     "price": 30
+    },
+    {
+     "name": "Console Backoffice",
+     "description": "Account management, analytics, reports, and activity tracking for investors.",
+     "price": 5
+    },
+    {
+     "name": "Coin Mutual Funds",
+     "description": "Platform to invest in direct mutual funds with no commission.",
+     "price": 25
+    },
+    {
+     "name": "Kite Connect APIs",
+     "description": "APIs for advanced users to build custom trading and investing experiences.",
+     "price": 50
+    }
+   ],
+   "personas": [
+    "retail stock traders",
+    "long-term investors",
+    "active day traders"
+   ],
+   "contacts": [
+    {
+     "name": "Rehana Joshi",
+     "role": "individual investor",
+     "company": "Mumbai"
+    },
+    {
+     "name": "Ankit Mehra",
+     "role": "retail trader",
+     "company": "Delhi"
+    },
+    {
+     "name": "Meghna Kale",
+     "role": "day trader",
+     "company": "Pune"
+    },
+    {
+     "name": "Saurav Sengupta",
+     "role": "mutual fund investor",
+     "company": "Kolkata"
+    },
+    {
+     "name": "Qi Zhang",
+     "role": "currency trader",
+     "company": "Bengaluru"
+    },
+    {
+     "name": "Priya Srivastava",
+     "role": "options trader",
+     "company": "Chennai"
+    }
+   ],
+   "accounts": [
+    "Mumbai",
+    "Delhi",
+    "Pune",
+    "Kolkata",
+    "Bengaluru",
+    "Chennai"
+   ],
+   "team": [
+    {
+     "name": "Samarth Varma",
+     "role": "Account Executive"
+    },
+    {
+     "name": "Nikita Patel",
+     "role": "Customer Success Manager"
+    },
+    {
+     "name": "Rajdeep Singh",
+     "role": "Product Specialist"
+    }
+   ],
+   "pain_points": [
+    "high brokerage costs",
+    "lack of transparent pricing",
+    "complex trading platforms"
+   ],
+   "competitor_types": [
+    "traditional stock brokers",
+    "fintech investment apps"
+   ],
+   "value_prop": "invest at lower costs through powerful online trading tools",
+   "proof_point": "enabled one customer to save over 80% on annual brokerage fees",
+   "trigger_events": [
+    "launch of new IPO listings",
+    "increase in market volatility",
+    "seasonal earnings reports",
+    "expansion of direct mutual fund offerings"
+   ],
+   "automation_flows": [
+    "first trade onboarding email sequence",
+    "IPO interest notification workflow",
+    "portfolio performance milestone alert",
+    "inactive user re-engagement campaign",
+    "options trader educational newsletter"
+   ],
+   "buyer_noun": "investors",
+   "unit_noun": "accounts",
+   "acv": 40,
+   "cycle_days": 6
+  }
+ },
+ "notion.so": {
+  "seconds": 4.3,
+  "profile": {
+   "version": 4,
+   "source": "llm",
+   "domain": "notion.so",
+   "name": "Notion",
+   "summary": "Notion provides collaborative knowledge management and AI workspace tools for organizations and teams.",
+   "industry": "collaborative-workspace-software",
+   "industry_label": "Team Knowledge Platforms",
+   "business_model": "b2b",
+   "products": [
+    {
+     "name": "Notion Enterprise Plan",
+     "description": "Customizable workspace platform for large organizations with advanced permissions, integrations, and security.",
+     "price": 24000
+    },
+    {
+     "name": "Notion Business Plan",
+     "description": "Comprehensive docs, wikis, and project management suite for growing teams with admin controls.",
+     "price": 6000
+    },
+    {
+     "name": "Notion AI",
+     "description": "AI assistant for summarization, writing, workflow automation, and contextual knowledge across team content.",
+     "price": 3600
+    },
+    {
+     "name": "Notion Agent Integration Suite",
+     "description": "Advanced tools for connecting, managing, and securing AI agents and bots within team workflows.",
+     "price": 12000
+    }
+   ],
+   "personas": [
+    "Head of IT",
+    "Operations Manager",
+    "Knowledge Management Lead"
+   ],
+   "contacts": [
+    {
+     "name": "Shruti Nair",
+     "role": "Head of IT",
+     "company": "Globex Dynamics"
+    },
+    {
+     "name": "Omar Santiago",
+     "role": "Knowledge Management Lead",
+     "company": "DataCraft Labs"
+    },
+    {
+     "name": "Helen Zhou",
+     "role": "Operations Manager",
+     "company": "Finity Group"
+    },
+    {
+     "name": "Mateo Rojas",
+     "role": "Business Systems Analyst",
+     "company": "Globex Dynamics"
+    },
+    {
+     "name": "Jillian Brooks",
+     "role": "IT Solutions Lead",
+     "company": "BluePeak Ventures"
+    },
+    {
+     "name": "Akwasi Mensah",
+     "role": "Product Innovation Lead",
+     "company": "Finity Group"
+    }
+   ],
+   "accounts": [
+    "Globex Dynamics",
+    "DataCraft Labs",
+    "Finity Group",
+    "BluePeak Ventures",
+    "CloudWise Corp",
+    "Nexio Enterprises"
+   ],
+   "team": [
+    {
+     "name": "Sophia Lee",
+     "role": "Enterprise Account Executive"
+    },
+    {
+     "name": "Anil Bhatt",
+     "role": "Solutions Engineer"
+    },
+    {
+     "name": "Amira Shaker",
+     "role": "Customer Success Manager"
+    }
+   ],
+   "pain_points": [
+    "siloed company information",
+    "inefficient collaboration across teams",
+    "knowledge loss when employees leave"
+   ],
+   "competitor_types": [
+    "team wiki platforms",
+    "project management suites"
+   ],
+   "value_prop": "centralizes company knowledge, enabling secure, seamless collaboration for distributed teams",
+   "proof_point": "reduced time spent searching for information by 55% within six months",
+   "trigger_events": [
+    "hired a new head of knowledge management",
+    "opened a second office location",
+    "undergoing digital transformation",
+    "rolled out company-wide remote work policy"
+   ],
+   "automation_flows": [
+    "new IT leader intro sequence",
+    "knowledge base maturity assessment",
+    "enterprise migration consultation",
+    "AI productivity campaign",
+    "integration partners onboarding"
+   ],
+   "buyer_noun": "operations leaders",
+   "unit_noun": "workspaces",
+   "acv": 18000,
+   "cycle_days": 45
+  }
+ },
+ "allbirds.com": {
+  "seconds": 3.6,
+  "profile": {
+   "version": 4,
+   "source": "llm",
+   "domain": "allbirds.com",
+   "name": "Allbirds",
+   "summary": "Allbirds sells comfortable, sustainable shoes and apparel for environmentally conscious consumers.",
+   "industry": "sustainable-footwear-apparel",
+   "industry_label": "Sustainable Footwear",
+   "business_model": "b2c",
+   "products": [
+    {
+     "name": "Men's Wool Runners",
+     "description": "Sneakers made from merino wool for everyday comfort and sustainability.",
+     "price": 110
+    },
+    {
+     "name": "Women's Tree Breezers",
+     "description": "Ballet flats crafted from eucalyptus tree fiber for lightness and breathability.",
+     "price": 100
+    },
+    {
+     "name": "Cruiser Slip-On Canvas",
+     "description": "Low-profile slip-on shoes using natural canvas for casual wear.",
+     "price": 105
+    },
+    {
+     "name": "Dasher Running Shoes",
+     "description": "Performance running shoes built with renewable materials and carbon neutral processes.",
+     "price": 135
+    }
+   ],
+   "personas": [
+    "eco-conscious professional",
+    "active urban dweller",
+    "fashion-forward student"
+   ],
+   "contacts": [
+    {
+     "name": "Jordan Ahmed",
+     "role": "graphic designer",
+     "company": "Portland"
+    },
+    {
+     "name": "Jessica Wu",
+     "role": "marketing consultant",
+     "company": "Seattle"
+    },
+    {
+     "name": "Carlos Ram\u00edrez",
+     "role": "product manager",
+     "company": "Austin"
+    },
+    {
+     "name": "Priya Singh",
+     "role": "software developer",
+     "company": "San Francisco"
+    },
+    {
+     "name": "Maya Lee",
+     "role": "copywriter",
+     "company": "Brooklyn"
+    },
+    {
+     "name": "Rachel Kim",
+     "role": "civil engineer",
+     "company": "Denver"
+    }
+   ],
+   "accounts": [
+    "Portland",
+    "Seattle",
+    "Austin",
+    "San Francisco",
+    "Brooklyn",
+    "Denver"
+   ],
+   "team": [
+    {
+     "name": "Sofia Martins",
+     "role": "Account Executive"
+    },
+    {
+     "name": "David Chen",
+     "role": "Customer Success Lead"
+    },
+    {
+     "name": "Amira Williams",
+     "role": "Sales Specialist"
+    }
+   ],
+   "pain_points": [
+    "uncomfortable everyday footwear",
+    "lack of sustainable material choices",
+    "limited stylish recycled options"
+   ],
+   "competitor_types": [
+    "direct-to-consumer sneaker brands",
+    "eco-friendly apparel companies"
+   ],
+   "value_prop": "sustainably made, supremely comfortable shoes for modern lifestyles",
+   "proof_point": "reported walking 30% longer distances without discomfort",
+   "trigger_events": [
+    "moved to a walkable city",
+    "started a fitness or walking routine",
+    "adopted a low-waste lifestyle",
+    "seasonal wardrobe refresh"
+   ],
+   "automation_flows": [
+    "cart abandonment reminder",
+    "seasonal product launch email",
+    "first purchase incentive",
+    "sustainability education campaign",
+    "loyalty reward notification"
+   ],
+   "buyer_noun": "shoppers",
+   "unit_noun": "orders",
+   "acv": 125,
+   "cycle_days": 8
+  }
+ },
+ "practo.com": {
+  "seconds": 3.8,
+  "profile": {
+   "version": 4,
+   "source": "llm",
+   "domain": "practo.com",
+   "name": "Practo",
+   "summary": "Practo offers online doctor consultations, appointment bookings, medicine orders, and diagnostic test services for patients in India.",
+   "industry": "digital-healthcare-platform",
+   "industry_label": "Digital Healthcare Services",
+   "business_model": "b2c",
+   "products": [
+    {
+     "name": "Video Doctor Consultation",
+     "description": "Instant video consultations with certified doctors in multiple specialties.",
+     "price": 8
+    },
+    {
+     "name": "Doctor Appointment Booking",
+     "description": "Online in-clinic appointment scheduling with top healthcare providers.",
+     "price": 10
+    },
+    {
+     "name": "Medicine Delivery",
+     "description": "Home delivery of prescribed and OTC medicines across major Indian cities.",
+     "price": 15
+    },
+    {
+     "name": "Diagnostic Test Booking",
+     "description": "Online booking for lab and diagnostic tests with sample collection at home.",
+     "price": 20
+    }
+   ],
+   "personas": [
+    "urban working professionals",
+    "parents of young children",
+    "elderly patients"
+   ],
+   "contacts": [
+    {
+     "name": "Rohit Mehra",
+     "role": "IT Consultant",
+     "company": "Bangalore"
+    },
+    {
+     "name": "Meena Sharma",
+     "role": "Homemaker",
+     "company": "Mumbai"
+    },
+    {
+     "name": "Arjun Desai",
+     "role": "Marketing Manager",
+     "company": "Delhi"
+    },
+    {
+     "name": "Priya Kapoor",
+     "role": "Retired Teacher",
+     "company": "Chennai"
+    },
+    {
+     "name": "Farhan Qureshi",
+     "role": "Freelance Designer",
+     "company": "Hyderabad"
+    },
+    {
+     "name": "Anita Nair",
+     "role": "School Principal",
+     "company": "Pune"
+    }
+   ],
+   "accounts": [
+    "Bangalore",
+    "Mumbai",
+    "Delhi",
+    "Chennai",
+    "Hyderabad",
+    "Pune"
+   ],
+   "team": [
+    {
+     "name": "Sonal Gupta",
+     "role": "Customer Success Manager"
+    },
+    {
+     "name": "Akash Iyer",
+     "role": "Sales Executive"
+    },
+    {
+     "name": "Shivani Rao",
+     "role": "Business Development Lead"
+    }
+   ],
+   "pain_points": [
+    "long wait times for doctor appointments",
+    "difficulty finding trusted healthcare providers",
+    "inconvenience of medicine and test ordering"
+   ],
+   "competitor_types": [
+    "online doctor consultation platforms",
+    "digital pharmacy services"
+   ],
+   "value_prop": "connect to trusted doctors and healthcare services instantly from home",
+   "proof_point": "reduced appointment wait times to under 2 minutes for 90% of users",
+   "trigger_events": [
+    "increase in local flu or virus cases",
+    "launch of new healthcare insurance package",
+    "opening of new clinics or diagnostic labs",
+    "growth in remote work trends"
+   ],
+   "automation_flows": [
+    "abandoned consultation reminder",
+    "upcoming appointment notification",
+    "reorder prescription medicine email",
+    "health tips SMS campaign",
+    "post-consultation feedback request"
+   ],
+   "buyer_noun": "patients",
+   "unit_noun": "appointments",
+   "acv": 15,
+   "cycle_days": 2
+  }
+ }
+}

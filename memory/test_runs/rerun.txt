@@ -1,0 +1,67 @@
+=== tests/test_iter109c_batch2_call_booking.py
+>       assert r.status_code == 200, f"Login failed: {r.status_code} {r.text[:200]}"
+E       AssertionError: Login failed: 429 {"error":"Rate limit exceeded: 10 per 1 minute"}
+>       assert r.status_code == 200, f"Login failed: {r.status_code} {r.text[:200]}"
+E       AssertionError: Login failed: 429 {"error":"Rate limit exceeded: 10 per 1 minute"}
+>       assert r.status_code == 200, f"Login failed: {r.status_code} {r.text[:200]}"
+E       AssertionError: Login failed: 429 {"error":"Rate limit exceeded: 10 per 1 minute"}
+>       assert r.status_code == 200, f"Login failed: {r.status_code} {r.text[:200]}"
+E       AssertionError: Login failed: 429 {"error":"Rate limit exceeded: 10 per 1 minute"}
+>       assert r.status_code == 200, f"Login failed: {r.status_code} {r.text[:200]}"
+E       AssertionError: Login failed: 429 {"error":"Rate limit exceeded: 10 per 1 minute"}
+>       assert r.status_code == 200, f"Login failed: {r.status_code} {r.text[:200]}"
+E       AssertionError: Login failed: 429 {"error":"Rate limit exceeded: 10 per 1 minute"}
+>       assert r.status_code == 200, f"Login failed: {r.status_code} {r.text[:200]}"
+E       AssertionError: Login failed: 429 {"error":"Rate limit exceeded: 10 per 1 minute"}
+ERROR tests/test_iter109c_batch2_call_booking.py::TestBookGuardedByGoogle::test_v3_book_without_google_calendar_scope_returns_412
+ERROR tests/test_iter109c_batch2_call_booking.py::TestCallBookingSettings::test_v1_get_settings_returns_default_with_provider_status
+ERROR tests/test_iter109c_batch2_call_booking.py::TestCallBookingSettings::test_v2_put_settings_persists_then_get_returns_saved_values
+ERROR tests/test_iter109c_batch2_call_booking.py::TestGoogleScopeNarrowing::test_v7_configure_with_narrow_scopes_then_auth_url_contains_only_those
+ERROR tests/test_iter109c_batch2_call_booking.py::TestListBookings::test_v4_list_bookings_returns_empty
+ERROR tests/test_iter109c_batch2_call_booking.py::TestNoShowCheck::test_v5_no_show_check_empty
+ERROR tests/test_iter109c_batch2_call_booking.py::TestSaleshandyAuditOnConfigure::test_v6_configure_api_key_then_status_returns_connected_by_name
+2 warnings, 7 errors in 0.54s
+=== tests/test_iter113_claude_wrapper_batch3.py
+13 passed, 2 warnings in 63.75s (0:01:03)
+=== tests/test_iter115_full_day_checkup.py
+8 passed, 1 skipped, 2 warnings in 4.05s
+=== tests/test_iter117_batch5.py
+3 passed, 2 warnings in 1.37s
+=== tests/test_iter118_batch6_inbound_reply.py
+4 passed, 2 warnings in 3.43s
+=== tests/test_iter11_features.py
+9 passed, 2 warnings in 2.22s
+=== tests/test_iter154_demo_dashboards.py
+4 passed, 2 warnings in 1.86s
+=== tests/test_iter155_follow_ups.py
+5 passed, 2 warnings in 1.97s
+=== tests/test_iter174.py
+        assert r.status_code == 200, f"upload failed: {r.status_code} {r.text}"
+        assert g.status_code == 200, f"GET failed: {g.status_code} {g.text[:200]}"
+>       assert s.status_code == 200, f"send failed: {s.status_code} {s.text}"
+E       AssertionError: send failed: 403 {"detail":"Not authenticated"}
+FAILED tests/test_iter174.py::TestDemoRecording::test_upload_then_get_then_send
+1 failed, 2 warnings in 1.20s
+=== tests/test_iter18_eod_pipeline_followups.py
+E       AssertionError: {"detail":{"code":"send_failed","user_message":"Invalid `to` field. Please use our testing email address instead of domains like `example.com`. See our documentation for more information.","status":503}}
+FAILED tests/test_iter18_eod_pipeline_followups.py::TestEodWrap::test_send_now_attempts_send
+1 failed, 2 warnings in 1.18s
+=== tests/test_iter86_setup_health_multiattach_leadmagnet.py
+2 passed, 2 warnings in 1.15s
+=== tests/test_iter88_real_keys_setup_health_deployments.py
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestDeploymentsSetupRollup::test_list_deployments_shape
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestDeploymentsSetupRollup::test_only_pietential_credits_saleshandy_lemlist
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestLeadMagnetSendBranches::test_send_lead_magnet_failure_branch
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestRegressionIter80To87::test_iter80_login_rate_limit_429
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestRegressionIter80To87::test_iter83_saleshandy_no_raw_json_leak
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestRegressionIter80To87::test_iter84_pt_email_endpoints_gated_for_sales_rep
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestRegressionIter80To87::test_iter86_setup_health_accessible_to_sales_rep
+ERROR tests/test_iter88_real_keys_setup_health_deployments.py::TestSetupHealthPietential::test_setup_health_tenant_scoping_excludes_other_tenants
+2 warnings, 8 errors in 0.40s
+=== tests/test_iter90_pietential_lead_scoring.py
+9 passed, 2 warnings in 3.80s
+=== tests/test_iter94_insights_engine_and_test_chat.py
+2 passed, 2 warnings in 1.13s
+=== tests/test_ttv.py
+1 passed, 2 warnings in 0.85s
+DONE

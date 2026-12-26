@@ -1,0 +1,612 @@
+{
+ "freshworks.com": {
+  "seconds": 12.1,
+  "profile": {
+   "version": 4,
+   "source": "llm",
+   "domain": "freshworks.com",
+   "name": "Freshworks",
+   "summary": "Freshworks sells cloud-based customer engagement and business software solutions to companies worldwide.",
+   "industry": "enterprise-saas",
+   "industry_label": "Enterprise SaaS",
+   "business_model": "b2b",
+   "products": [
+    {
+     "name": "Freshdesk",
+     "description": "Cloud-based customer support software with ticketing, automation, and multi-channel support capabilities",
+     "price": 15000
+    },
+    {
+     "name": "Freshsales",
+     "description": "AI-powered CRM platform with lead scoring, pipeline management, and sales automation features",
+     "price": 25000
+    },
+    {
+     "name": "Freshservice",
+     "description": "IT service management solution with incident tracking, asset management, and self-service portal",
+     "price": 20000
+    },
+    {
+     "name": "Freshmarketer",
+     "description": "Marketing automation and CRM platform with email campaigns, landing pages, and conversion optimization tools",
+     "price": 18000
+    }
+   ],
+   "personas": [
+    "Head of Customer Support",
+    "VP of Sales",
+    "IT Director"
+   ],
+   "contacts": [
+    {
+     "name": "Maria Gonzalez",
+     "role": "VP of Customer Experience",
+     "company": "TechVision Solutions"
+    },
+    {
+     "name": "James Chen",
+     "role": "Chief Revenue Officer",
+     "company": "GrowthPath Analytics"
+    },
+    {
+     "name": "Priya Sharma",
+     "role": "IT Operations Manager",
+     "company": "CloudScale Enterprises"
+    },
+    {
+     "name": "David Okonkwo",
+     "role": "Head of Sales Operations",
+     "company": "Velocity Commerce"
+    },
+    {
+     "name": "Sarah Lindstrom",
+     "role": "Director of Customer Success",
+     "company": "NextGen Logistics"
+    },
+    {
+     "name": "Ahmed Al-Rashid",
+     "role": "VP of IT Services",
+     "company": "Summit Financial Group"
+    }
+   ],
+   "accounts": [
+    "TechVision Solutions",
+    "GrowthPath Analytics",
+    "CloudScale Enterprises",
+    "Velocity Commerce",
+    "NextGen Logistics",
+    "Summit Financial Group"
+   ],
+   "team": [
+    {
+     "name": "Rachel Kim",
+     "role": "Enterprise Account Executive"
+    },
+    {
+     "name": "Marcus Johnson",
+     "role": "Sales Development Manager"
+    },
+    {
+     "name": "Nina Patel",
+     "role": "Customer Success Lead"
+    }
+   ],
+   "pain_points": [
+    "disconnected customer service channels",
+    "manual sales pipeline tracking",
+    "slow IT ticket resolution times"
+   ],
+   "competitor_types": [
+    "Legacy on-premise CRM vendors",
+    "Point solution customer service platforms"
+   ],
+   "value_prop": "Unified platform that connects customer service, sales, and IT teams with AI-powered automation to improve response times and revenue growth",
+   "proof_point": "reduced average ticket resolution time from 48 hours to 6 hours within three months",
+   "trigger_events": [
+    "expanded customer support team by 30 percent",
+    "merged with another company requiring system consolidation",
+    "announced digital transformation initiative",
+    "opened new regional office or contact center"
+   ],
+   "automation_flows": [
+    "New Lead Qualification and Routing",
+    "Support Ticket Escalation Workflow",
+    "Customer Onboarding Sequence",
+    "Renewal Risk Alert Campaign",
+    "Cross-sell Opportunity Detection"
+   ],
+   "buyer_noun": "operations leaders",
+   "unit_noun": "users",
+   "acv": 22000,
+   "cycle_days": 45
+  }
+ },
+ "zerodha.com": {
+  "seconds": 11.8,
+  "profile": {
+   "version": 4,
+   "source": "llm",
+   "domain": "zerodha.com",
+   "name": "Zerodha",
+   "summary": "Zerodha sells online stock brokerage and trading platforms with zero-fee equity delivery and flat-rate F&O trading to individual retail investors in India.",
+   "industry": "online-discount-brokerage",
+   "industry_label": "Online Discount Brokerage",
+   "business_model": "b2c",
+   "products": [
+    {
+     "name": "Kite Trading Platform",
+     "description": "Web and mobile platform for trading stocks, derivatives, commodities, currency, ETFs, and bonds with real-time charts and advanced order types",
+     "price": 20
+    },
+    {
+     "name": "Coin Mutual Funds",
+     "description": "Direct mutual fund investment platform with zero commission, allowing investors to buy and sell mutual funds from 40+ fund houses",
+     "price": 5
+    },
+    {
+     "name": "Kite Connect Trading APIs",
+     "description": "HTTP APIs enabling developers to build custom trading applications, stream live market data, place orders, and manage portfolios programmatically",
+     "price": 2000
+    },
+    {
+     "name": "Varsity Market Education",
+     "description": "Free comprehensive online stock market education covering basics to advanced trading strategies, technical analysis, and fundamental analysis",
+     "price": 5
+    }
+   ],
+   "personas": [
+    "Active Day Traders",
+    "Long-term Equity Investors",
+    "First-time Retail Investors"
+   ],
+   "contacts": [
+    {
+     "name": "Rajesh Kumar",
+     "role": "Software Engineer",
+     "company": "Bangalore"
+    },
+    {
+     "name": "Priya Sharma",
+     "role": "Marketing Manager",
+     "company": "Mumbai"
+    },
+    {
+     "name": "Amit Patel",
+     "role": "Business Owner",
+     "company": "Ahmedabad"
+    },
+    {
+     "name": "Sneha Reddy",
+     "role": "Financial Analyst",
+     "company": "Hyderabad"
+    },
+    {
+     "name": "Vikram Singh",
+     "role": "Sales Director",
+     "company": "Delhi"
+    },
+    {
+     "name": "Anjali Desai",
+     "role": "Chartered Accountant",
+     "company": "Pune"
+    }
+   ],
+   "accounts": [
+    "Bangalore",
+    "Mumbai",
+    "Ahmedabad",
+    "Hyderabad",
+    "Delhi",
+    "Pune"
+   ],
+   "team": [
+    {
+     "name": "Arjun Nair",
+     "role": "Customer Success Manager"
+    },
+    {
+     "name": "Meera Krishnan",
+     "role": "Product Specialist"
+    },
+    {
+     "name": "Kabir Malhotra",
+     "role": "Growth Lead"
+    }
+   ],
+   "pain_points": [
+    "high brokerage fees eroding trading profits",
+    "complex account opening with traditional brokers",
+    "lack of transparent pricing and hidden charges"
+   ],
+   "competitor_types": [
+    "Traditional full-service brokers",
+    "Other discount brokerage platforms"
+   ],
+   "value_prop": "India's largest discount broker offering zero-fee equity delivery, flat \u20b920 trades, and transparent pricing with no hidden charges",
+   "proof_point": "saved over \u20b950,000 annually by switching from traditional brokerage to flat-fee trading",
+   "trigger_events": [
+    "received salary bonus or windfall for investment",
+    "started new job with disposable income",
+    "frustrated with high brokerage fees at current broker",
+    "researching how to start investing in stock market"
+   ],
+   "automation_flows": [
+    "New Account Onboarding Nurture",
+    "Dormant Account Re-engagement Campaign",
+    "First Trade Completion Drip",
+    "Mutual Fund Investor Cross-sell Sequence",
+    "Varsity Education Content Engagement"
+   ],
+   "buyer_noun": "retail investors",
+   "unit_noun": "trades",
+   "acv": 240,
+   "cycle_days": 3
+  }
+ },
+ "notion.so": {
+  "seconds": 12.5,
+  "profile": {
+   "version": 4,
+   "source": "llm",
+   "domain": "notion.so",
+   "name": "Notion",
+   "summary": "Notion sells a connected workspace platform that combines docs, projects, wikis, and AI agents to help teams centralize knowledge and work faster.",
+   "industry": "collaborative-productivity-software",
+   "industry_label": "Team Collaboration Software",
+   "business_model": "hybrid",
+   "products": [
+    {
+     "name": "Notion Workspace",
+     "description": "All-in-one workspace combining docs, wikis, projects, and databases with AI-powered search and knowledge management for teams",
+     "price": 15000
+    },
+    {
+     "name": "Notion AI",
+     "description": "Built-in AI assistant that uses your team's context to answer questions, generate content, and automate workflows across your workspace",
+     "price": 8000
+    },
+    {
+     "name": "Notion MCP (Model Context Protocol)",
+     "description": "Enterprise AI agent control system that lets you connect ChatGPT, Claude, Cursor and other agents to your company knowledge with granular permissions",
+     "price": 25000
+    },
+    {
+     "name": "Notion Enterprise",
+     "description": "Enterprise-grade workspace with advanced admin controls, security, unlimited AI, SAML SSO, and dedicated success management for large organizations",
+     "price": 50000
+    }
+   ],
+   "personas": [
+    "Chief Technology Officer",
+    "VP of Operations",
+    "Head of Knowledge Management"
+   ],
+   "contacts": [
+    {
+     "name": "Maya Okonkwo",
+     "role": "Chief Technology Officer",
+     "company": "Helix Robotics"
+    },
+    {
+     "name": "David Park",
+     "role": "VP of Product Operations",
+     "company": "Helix Robotics"
+    },
+    {
+     "name": "Sarah Chen",
+     "role": "Director of Engineering",
+     "company": "Vantage Analytics"
+    },
+    {
+     "name": "Marcus Johnson",
+     "role": "VP of Operations",
+     "company": "Greenfield Labs"
+    },
+    {
+     "name": "Priya Desai",
+     "role": "Head of Business Operations",
+     "company": "Meridian Health Tech"
+    },
+    {
+     "name": "Luis Fernandez",
+     "role": "Chief Information Officer",
+     "company": "Summit Financial Partners"
+    }
+   ],
+   "accounts": [
+    "Helix Robotics",
+    "Vantage Analytics",
+    "Greenfield Labs",
+    "Meridian Health Tech",
+    "Summit Financial Partners",
+    "Cascade Ventures"
+   ],
+   "team": [
+    {
+     "name": "Jordan Wei",
+     "role": "Enterprise Account Executive"
+    },
+    {
+     "name": "Alicia Morales",
+     "role": "Customer Success Manager"
+    },
+    {
+     "name": "Tariq Hassan",
+     "role": "Solutions Consultant"
+    }
+   ],
+   "pain_points": [
+    "scattered knowledge across disconnected tools",
+    "agents lacking company context for accurate responses",
+    "teams re-explaining decisions and re-researching existing information"
+   ],
+   "competitor_types": [
+    "legacy wiki and documentation platforms",
+    "standalone project management tools"
+   ],
+   "value_prop": "Notion creates a unified knowledge base that gives both your team and AI agents instant access to company context, eliminating information silos and reducing AI",
+   "proof_point": "reduced time spent searching for information by 60% and cut onboarding time for new engineers from 4 weeks to 10 days",
+   "trigger_events": [
+    "implementing AI agents or chatbots company-wide",
+    "consolidating disparate collaboration tools",
+    "experiencing rapid headcount growth",
+    "launching new product development initiatives"
+   ],
+   "automation_flows": [
+    "New Enterprise Demo Request to AE Assignment",
+    "Free-to-Paid Conversion Signal Detection",
+    "Usage Spike to Expansion Opportunity Alert",
+    "Team Size Threshold to Enterprise Upgrade Campaign",
+    "Contract Renewal 90-Day Nurture Sequence"
+   ],
+   "buyer_noun": "operations leaders",
+   "unit_noun": "workspaces",
+   "acv": 24000,
+   "cycle_days": 45
+  }
+ },
+ "allbirds.com": {
+  "seconds": 11.0,
+  "profile": {
+   "version": 4,
+   "source": "llm",
+   "domain": "allbirds.com",
+   "name": "Allbirds",
+   "summary": "Allbirds sells comfortable, sustainably-made footwear and apparel to individual consumers seeking eco-friendly everyday wear.",
+   "industry": "sustainable-footwear-apparel",
+   "industry_label": "Sustainable Fashion Retail",
+   "business_model": "b2c",
+   "products": [
+    {
+     "name": "Tree Runner Sneakers",
+     "description": "Lightweight running shoes made from eucalyptus tree fiber with a soft, breathable feel for everyday comfort and performance",
+     "price": 110
+    },
+    {
+     "name": "Wool Dasher Active Shoes",
+     "description": "Performance athletic shoes crafted from merino wool with responsive cushioning for training and high-impact activities",
+     "price": 135
+    },
+    {
+     "name": "Cruiser Slip-On Canvas",
+     "description": "Easy on-off canvas slip-on shoes combining style and comfort for casual wear, made with natural materials",
+     "price": 95
+    },
+    {
+     "name": "Sustainable Apparel Collection",
+     "description": "Comfortable clothing including tees, hoodies, and accessories made from renewable materials like merino wool and tree fiber",
+     "price": 65
+    }
+   ],
+   "personas": [
+    "Eco-conscious urban professionals",
+    "Active lifestyle millennials and Gen Z",
+    "Comfort-focused casual shoppers"
+   ],
+   "contacts": [
+    {
+     "name": "Maya Patel",
+     "role": "Marketing Manager",
+     "company": "San Francisco"
+    },
+    {
+     "name": "James Chen",
+     "role": "Software Engineer",
+     "company": "Seattle"
+    },
+    {
+     "name": "Sofia Rodriguez",
+     "role": "Healthcare Professional",
+     "company": "Austin"
+    },
+    {
+     "name": "David Okonkwo",
+     "role": "Financial Analyst",
+     "company": "New York"
+    },
+    {
+     "name": "Emma Larsson",
+     "role": "Graphic Designer",
+     "company": "Portland"
+    },
+    {
+     "name": "Raj Krishnan",
+     "role": "Teacher",
+     "company": "Boston"
+    }
+   ],
+   "accounts": [
+    "San Francisco",
+    "Seattle",
+    "Austin",
+    "New York",
+    "Portland",
+    "Boston"
+   ],
+   "team": [
+    {
+     "name": "Lauren Miyamoto",
+     "role": "Customer Experience Specialist"
+    },
+    {
+     "name": "Marcus Thompson",
+     "role": "E-commerce Manager"
+    },
+    {
+     "name": "Priya Desai",
+     "role": "Sustainability Communications Lead"
+    }
+   ],
+   "pain_points": [
+    "uncomfortable footwear for all-day wear",
+    "lack of sustainable fashion options",
+    "difficulty finding versatile everyday shoes"
+   ],
+   "competitor_types": [
+    "Traditional athletic footwear brands",
+    "Fast fashion shoe retailers"
+   ],
+   "value_prop": "Combining unmatched comfort with environmental responsibility through natural materials and carbon-neutral production",
+   "proof_point": "eliminated single-use plastics from their entire packaging and reduced their carbon footprint by 40% year over year",
+   "trigger_events": [
+    "searching for sustainable footwear alternatives",
+    "experiencing foot discomfort from current shoes",
+    "starting a new active lifestyle routine",
+    "seeking gifts for environmentally conscious friends"
+   ],
+   "automation_flows": [
+    "Abandoned Cart Recovery Email Series",
+    "Post-Purchase Product Care Guide Sequence",
+    "Sustainability Story Educational Drip Campaign",
+    "Seasonal New Arrival Announcement Flow",
+    "Referral Program Invitation Automation"
+   ],
+   "buyer_noun": "conscious consumers",
+   "unit_noun": "orders",
+   "acv": 180,
+   "cycle_days": 3
+  }
+ },
+ "practo.com": {
+  "seconds": 12.3,
+  "profile": {
+   "version": 4,
+   "source": "llm",
+   "domain": "practo.com",
+   "name": "Practo",
+   "summary": "Practo provides healthcare discovery and telemedicine platforms to hospitals, clinics, and diagnostic labs seeking digital patient engagement and appointment management solutions.",
+   "industry": "healthcare-technology",
+   "industry_label": "Healthcare Technology",
+   "business_model": "hybrid",
+   "products": [
+    {
+     "name": "Practo Profile",
+     "description": "Online profile and listing management platform for doctors and clinics to attract and manage patients digitally",
+     "price": 24000
+    },
+    {
+     "name": "Ray by Practo",
+     "description": "Practice management software for clinics with appointment scheduling, EMR, billing, and patient engagement tools",
+     "price": 48000
+    },
+    {
+     "name": "Insta by Practo",
+     "description": "Hospital management system for multi-specialty hospitals with OPD, IPD, pharmacy, and lab integration",
+     "price": 180000
+    },
+    {
+     "name": "Practo Reach",
+     "description": "Digital marketing and patient acquisition platform helping healthcare providers grow their practice through online channels",
+     "price": 36000
+    }
+   ],
+   "personas": [
+    "Hospital Administrator",
+    "Clinic Owner",
+    "Diagnostic Lab Director"
+   ],
+   "contacts": [
+    {
+     "name": "Rajesh Malhotra",
+     "role": "CEO",
+     "company": "Apollo Diagnostics Pune"
+    },
+    {
+     "name": "Priya Deshmukh",
+     "role": "Operations Head",
+     "company": "LifeCare Multispecialty Hospital"
+    },
+    {
+     "name": "Amit Kapoor",
+     "role": "Managing Director",
+     "company": "MediPath Laboratories"
+    },
+    {
+     "name": "Fatima Khan",
+     "role": "Healthcare Administrator",
+     "company": "Sunrise Medical Centre"
+    },
+    {
+     "name": "Suresh Iyer",
+     "role": "Business Development Manager",
+     "company": "Wellness Diagnostic Chain"
+    },
+    {
+     "name": "Nisha Patel",
+     "role": "Clinic Director",
+     "company": "CareFirst Dental Clinic"
+    }
+   ],
+   "accounts": [
+    "Apollo Diagnostics Pune",
+    "LifeCare Multispecialty Hospital",
+    "MediPath Laboratories",
+    "Sunrise Medical Centre",
+    "Wellness Diagnostic Chain",
+    "CareFirst Dental Clinic"
+   ],
+   "team": [
+    {
+     "name": "Arjun Nair",
+     "role": "Enterprise Account Executive"
+    },
+    {
+     "name": "Kavita Sharma",
+     "role": "Customer Success Manager"
+    },
+    {
+     "name": "Vikram Singh",
+     "role": "Sales Director"
+    }
+   ],
+   "pain_points": [
+    "low patient appointment show-up rates",
+    "manual appointment booking inefficiency",
+    "limited online visibility for healthcare providers"
+   ],
+   "competitor_types": [
+    "legacy hospital management software vendors",
+    "standalone appointment booking platforms"
+   ],
+   "value_prop": "Practo connects healthcare providers with patients through integrated digital discovery, telemedicine, and practice management solutions that increase patient v",
+   "proof_point": "increased patient bookings by 65 percent within six months of implementation",
+   "trigger_events": [
+    "opened new clinic or hospital branch",
+    "experienced declining patient footfall",
+    "received poor online reviews or ratings",
+    "hired new hospital administrator"
+   ],
+   "automation_flows": [
+    "New Healthcare Provider Onboarding Sequence",
+    "Free Demo to Paid Conversion Campaign",
+    "Hospital Expansion Territory Alert",
+    "Competitive Software Contract Renewal Tracker",
+    "Patient Volume Decline Re-engagement"
+   ],
+   "buyer_noun": "healthcare administrators",
+   "unit_noun": "facilities",
+   "acv": 72000,
+   "cycle_days": 45
+  }
+ }
+}

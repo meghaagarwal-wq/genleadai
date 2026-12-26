@@ -1,0 +1,14 @@
+──────────────────────────────────────────────────────────────────────
+🚫 V10 architectural rule violation
+
+Direct Claude SDK calls found OUTSIDE services/claude_service.py.
+All Claude traffic must route through services.claude_service.claude_call().
+
+Offending lines:
+/app/backend/routes/demo_profile.py:9:from emergentintegrations.llm.chat import LlmChat, UserMessage
+/app/backend/routes/demo_profile.py:54:        chat = LlmChat(api_key=api_key, session_id=f"profile-{domain}-v{PROFILE_VERSION}",
+/app/backend/routes/demo_profile.py:55:                       system_message=_SYSTEM).with_model("openai", PROFILE_MODEL)
+/app/backend/routes/demo_profile.py:56:        text = asyncio.run(chat.send_message(UserMessage(text=prompt)))
+
+Fix: import from services.claude_service and use claude_call(task_type=…).
+──────────────────────────────────────────────────────────────────────
