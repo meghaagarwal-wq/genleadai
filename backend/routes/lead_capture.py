@@ -18,7 +18,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, EmailStr
 
 from deps import db, get_current_user
-from routes.tenants import get_active_tenant
+from routes.tenants import get_active_tenant, require_tenant_role
+from services.lead_channels import normalize_channel
 
 router = APIRouter(prefix="/api/lead-capture", tags=["lead-capture"])
 public_router = APIRouter(prefix="/api/leads", tags=["lead-capture-public"])
@@ -179,21 +180,10 @@ async def capture_lead(payload: CapturePayload, request: Request):
         "email": _c_em,
         "text": payload.consent_text,
         "at": _now(),
-        "source": "website_form",
+        "source": (payload.source_detail or "webhook") if _internal else "website_form",
         "landing_page": payload.landing_page,
         "ip": (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or None,
     }
-    _consent_set = {}
-    if _any_consent:
-        _consent_set = {
-            "opted_in": True,
-            "opted_in_at": _now(),
-            "opted_in_source": "website_form",
-            "consent": _consent_doc,
-            "consent_whatsapp": _c_wa,
-            "consent_email": _c_em,
-        }
-
     # De-dupe by phone (last 10 digits) or email
     phone_clean = PHONE_RE.sub("", payload.phone or "")
     phone_tail = phone_clean[-10:] if phone_clean else None
@@ -203,39 +193,7 @@ async def capture_lead(payload: CapturePayload, request: Request):
     if not existing and payload.email:
         existing = leads_col.find_one({"tenant_id": payload.tenant_id, "email": str(payload.email)}, {"_id": 0})
 
-    def _dup_consent_set(ex):
-        """Merge consent on a repeat submission: channels can only be added."""
-        if not _any_consent:
-            return {}
-        ex = ex or {}
-        wa = bool(ex.get("consent_whatsapp")) or _c_wa
-        em = bool(ex.get("consent_email")) or _c_em
-        out = {
-            "opted_in": True,
-            "opted_in_at": _now(),
-            "consent": {**_consent_doc, "whatsapp": wa, "email": em},
-            "consent_whatsapp": wa,
-            "consent_email": em,
-        }
-        if ex.get("opted_in_source") != "replied_first":
-            out["opted_in_source"] = "website_form"
-        return out
-
-    if existing:
-        # Update existing lead — append source_history, bump score by +5, do NOT reset touchpoints
-        leads_col.update_one(
-            {"id": existing["id"]},
-            {
-                "$push": {"source_history": {"source": "website_widget", "at": _now(), "utm": {
-                    "source": payload.utm_source, "campaign": payload.utm_campaign, "medium": payload.utm_medium,
-                }}},
-                "$inc": {"icp_score": 5},
-                "$set": {"updated_at": _now(), "last_activity_at": _now(), **_dup_consent_set(existing)},
-            },
-        )
-        return {"status": "ok", "lead_id": existing["id"], "deduplicated": True}
-
-    # Attribution: all ad tags in one sub-document
+    # Ad tags and click IDs for this visit (first one kept; repeats appended).
     attribution = {k: v for k, v in {
         "utm_source": payload.utm_source,
         "utm_medium": payload.utm_medium,
@@ -247,11 +205,53 @@ async def capture_lead(payload: CapturePayload, request: Request):
         "landing_page": payload.landing_page,
         "referrer": payload.referrer,
     }.items() if v}
+    _has_tags = bool(attribution)
+    _norm = normalize_channel(payload.utm_source, payload.utm_medium, payload.gclid, payload.fbclid, payload.referrer)
     attribution["captured_at"] = _now()
-    _src = (payload.utm_source or "").strip().lower()
-    _channel = _src or "website_widget"
+    attribution["channel"] = _norm["channel"]
+    attribution["paid"] = _norm["paid"]
+
+    def _dup_consent_set(ex):
+        """Current consent flags on a repeat submission: channels can only be added."""
+        ex = ex or {}
+        wa = bool(ex.get("consent_whatsapp")) or _c_wa
+        em = bool(ex.get("consent_email")) or _c_em
+        out = {"opted_in": True, "consent_whatsapp": wa, "consent_email": em, "consent_status": "given"}
+        if not ex.get("opted_in_at"):
+            out["opted_in_at"] = _now()
+        if not ex.get("consent"):
+            out["consent"] = _consent_doc  # first record only; never overwritten
+        if ex.get("opted_in_source") != "replied_first":
+            out["opted_in_source"] = "website_form"
+        return out
+
+    if existing:
+        # Update existing lead — append source_history, bump score by +5, do NOT reset touchpoints
+        push = {"source_history": {"source": "website_widget", "at": _now(), "utm": {
+            "source": payload.utm_source, "campaign": payload.utm_campaign, "medium": payload.utm_medium,
+        }}}
+        backfill = []
+        if _any_consent:
+            if existing.get("consent") and not existing.get("consent_history"):
+                backfill.append(existing["consent"])  # pre-history lead: keep its original record
+            push["consent_history"] = {"$each": backfill + [_consent_doc]}
+        if _has_tags:
+            push["attribution_history"] = attribution
+        leads_col.update_one(
+            {"id": existing["id"]},
+            {
+                "$push": push,
+                "$inc": {"icp_score": 5},
+                "$set": {"updated_at": _now(), "last_activity_at": _now(),
+                         **(_dup_consent_set(existing) if _any_consent else {})},
+            },
+        )
+        return {"status": "ok", "lead_id": existing["id"], "deduplicated": True}
+
+    _channel = _norm["channel"] if _norm["channel"] != "unknown" else "website_widget"
     _first = (payload.first_name or "").strip() or "Lead"
     _full_name = f"{_first} {(payload.last_name or '').strip()}".strip()
+    _held = (not _any_consent) and _internal
 
     # Create new lead
     lead_id = str(uuid.uuid4())
@@ -271,6 +271,8 @@ async def capture_lead(payload: CapturePayload, request: Request):
         "source_channel": _channel,
         "name": _full_name,
         "attribution": attribution,
+        "attribution_history": [attribution],
+        "channel": _norm,
         "website": (payload.website or "").strip() or None,
         "channels_used": payload.channels_used,
         "source_type": "website_widget",
@@ -283,6 +285,8 @@ async def capture_lead(payload: CapturePayload, request: Request):
         "opted_in_at": _now() if _any_consent else None,
         "opted_in_source": "website_form" if _any_consent else None,
         "consent": _consent_doc if _any_consent else None,
+        "consent_history": [_consent_doc] if _any_consent else [],
+        "consent_status": "given" if _any_consent else ("held_missing_consent" if _held else "none"),
         "consent_whatsapp": _c_wa,
         "consent_email": _c_em,
         "needs_review": False,
@@ -309,6 +313,18 @@ async def capture_lead(payload: CapturePayload, request: Request):
 
     return {"status": "ok", "lead_id": lead_id, "deduplicated": False}
 
+
+
+@router.get("/consent-held")
+async def consent_held(tenant: dict = Depends(require_tenant_role(["owner", "admin"]))):
+    """Leads captured by webhook without explicit consent, by source. ARIA will not message them."""
+    rows = list(leads_col.aggregate([
+        {"$match": {"tenant_id": tenant["id"], "consent_status": "held_missing_consent", "opted_in": {"$ne": True}}},
+        {"$group": {"_id": {"$ifNull": ["$source_detail", "unknown"]}, "count": {"$sum": 1}}},
+        {"$sort": {"count": -1}},
+    ]))
+    by_source = [{"source": r["_id"], "count": r["count"]} for r in rows]
+    return {"total": sum(r["count"] for r in by_source), "by_source": by_source}
 
 
 # ─── Public widget config (no auth — for embedded JS) ───────────────────────

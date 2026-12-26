@@ -105,6 +105,18 @@ def can_send_outbound(tenant_id: str, lead: dict, channel: str = None) -> dict:
     return {"allow": True, "reason": "ok"}
 
 
+def can_send_email(lead: dict) -> dict:
+    """Email gate for campaign outreach. Does NOT require opted_in (B2B cold
+    outreach); blocks an opted-out lead or an explicit consent_email=False."""
+    if lead is None:
+        return {"allow": False, "reason": "no_lead"}
+    if lead.get("opted_out"):
+        return {"allow": False, "reason": "opted_out"}
+    if lead.get("consent_email") is False and lead.get("opted_in_source") != "replied_first":
+        return {"allow": False, "reason": "no_email_consent"}
+    return {"allow": True, "reason": "ok"}
+
+
 def auto_opt_in_on_inbound(tenant_id: str, lead_id: str) -> None:
     """When a lead sends the first inbound message, they've implicitly opted in."""
     leads_col.update_one(

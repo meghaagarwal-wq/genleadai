@@ -106,9 +106,10 @@ export default function RecordDemoButton({ brand, apiUrl, T }) {
       setShareUrl(upJson.share_url || '');
 
       if (email) {
+        const auth = localStorage.getItem('token');
         const sendRes = await fetch(`${apiUrl}/api/demo-recording/send`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: `Bearer ${auth}` } : {}) },
           body: JSON.stringify({
             recording_id: upJson.recording_id,
             to_email: email,
@@ -116,7 +117,10 @@ export default function RecordDemoButton({ brand, apiUrl, T }) {
             message,
           }),
         });
-        await sendRes.json();
+        const sendJson = await sendRes.json().catch(() => ({}));
+        if (sendRes.status === 401 || sendRes.status === 403) throw new Error('Sign in to email this recording. The share link above still works.');
+        if (sendRes.status === 429) throw new Error('Too many recording emails. Try again later.');
+        if (!sendRes.ok) throw new Error(sendJson.detail || 'Email failed.');
       }
       setState('sent');
     } catch (e) {

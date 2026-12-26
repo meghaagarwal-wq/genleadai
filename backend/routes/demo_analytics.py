@@ -33,10 +33,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, EmailStr, Field
 
-from deps import db
+from deps import db, get_current_user
 
 router = APIRouter(prefix="/api/demo-analytics", tags=["demo-analytics"])
 _col      = db["demo_views"]
@@ -234,17 +234,24 @@ async def event(req: EventReq):
 
 
 # ─── /pulse — founder-facing feed ────────────────────────────────
-# Soft token guard — if PULSE_ACCESS_TOKEN is set in env, require it as
-# ?token=<value>. Keeps the page friction-less when the env isn't set.
+# Founder-only reads. A signed-in master admin is always required; if
+# PULSE_ACCESS_TOKEN is set, a matching ?token= is required as well.
 _PULSE_TOKEN = os.environ.get("PULSE_ACCESS_TOKEN", "").strip()
 
 
+def require_master_admin(current_user: dict = Depends(get_current_user)) -> dict:
+    if current_user.get("role") != "master_admin":
+        raise HTTPException(403, "Master admin only.")
+    return current_user
+
+
 @router.get("/pulse")
-def pulse(limit: int = Query(50, ge=1, le=500), token: Optional[str] = Query(None)):
+def pulse(limit: int = Query(50, ge=1, le=500), token: Optional[str] = Query(None),
+          _admin: dict = Depends(require_master_admin)):
     """Session digest for the founder dashboard. Newest first.
 
-    If PULSE_ACCESS_TOKEN is set in the environment, a matching `?token=`
-    query param is required. If not set, the endpoint is public (demo mode).
+    Signed-in master admin only. If PULSE_ACCESS_TOKEN is set, a matching
+    `?token=` query param is also required.
     """
     if _PULSE_TOKEN and token != _PULSE_TOKEN:
         raise HTTPException(401, "Pulse access token missing or invalid.")
@@ -288,7 +295,7 @@ def pulse(limit: int = Query(50, ge=1, le=500), token: Optional[str] = Query(Non
 
 # ─── legacy /recent (unchanged shape; kept for any existing callers) ─
 @router.get("/recent")
-def recent_views(limit: int = Query(50, ge=1, le=500)):
+def recent_views(limit: int = Query(50, ge=1, le=500), _admin: dict = Depends(require_master_admin)):
     try:
         rows = list(_col.find({}, {"_id": 0}).sort("at", -1).limit(limit))
     except Exception:

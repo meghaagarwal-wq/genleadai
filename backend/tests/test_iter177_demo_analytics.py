@@ -9,6 +9,14 @@ BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://pipeline-pro-96.prev
 PREFIX = f"{BASE_URL}/api/demo-analytics"
 
 
+def _admin_headers():
+    r = requests.post(f"{BASE_URL}/api/auth/login", json={"email": "admin@demo.com", "password": "Demo1234!"}, timeout=15)
+    return {"Authorization": f"Bearer {r.json().get('token') or r.json().get('access_token')}"}
+
+
+ADMIN = _admin_headers()
+
+
 def _sid():
     return str(uuid.uuid4())
 
@@ -31,7 +39,7 @@ class TestView:
         assert j["session_id"] == sid
 
         # Verify via pulse
-        p = requests.get(f"{PREFIX}/pulse?limit=500", timeout=15).json()
+        p = requests.get(f"{PREFIX}/pulse?limit=500", headers=ADMIN, timeout=15).json()
         row = next((s for s in p["sessions"] if s["session_id"] == sid), None)
         assert row is not None, "session not visible in /pulse after /view"
         assert row["company"] == "stripe.com"  # normalized lower
@@ -43,7 +51,7 @@ class TestView:
         sid = _sid()
         r = requests.post(f"{PREFIX}/view", json={"session_id": sid, "mode": "weird", "source": "foo"}, timeout=15)
         assert r.status_code == 200
-        p = requests.get(f"{PREFIX}/pulse?limit=500", timeout=15).json()
+        p = requests.get(f"{PREFIX}/pulse?limit=500", headers=ADMIN, timeout=15).json()
         row = next((s for s in p["sessions"] if s["session_id"] == sid), None)
         assert row is not None
         assert row["mode"] is None
@@ -73,7 +81,7 @@ class TestHeartbeat:
         assert j["ok"] is True
         assert j["dwell_sec_added"] >= 2  # ~3s elapsed
 
-        p = requests.get(f"{PREFIX}/pulse?limit=500", timeout=15).json()
+        p = requests.get(f"{PREFIX}/pulse?limit=500", headers=ADMIN, timeout=15).json()
         row = next((s for s in p["sessions"] if s["session_id"] == sid), None)
         assert row is not None
         assert row["dwell_sec"] >= 2
@@ -87,7 +95,7 @@ class TestHeartbeat:
         sid = _sid()
         r = requests.post(f"{PREFIX}/heartbeat", json={"session_id": sid, "mode": "b2c"}, timeout=15)
         assert r.status_code == 200
-        p = requests.get(f"{PREFIX}/pulse?limit=500", timeout=15).json()
+        p = requests.get(f"{PREFIX}/pulse?limit=500", headers=ADMIN, timeout=15).json()
         assert any(s["session_id"] == sid for s in p["sessions"])
 
 
@@ -104,7 +112,7 @@ class TestIdentify:
         assert r.status_code == 200
         assert r.json()["ok"] is True
 
-        p = requests.get(f"{PREFIX}/pulse?limit=500", timeout=15).json()
+        p = requests.get(f"{PREFIX}/pulse?limit=500", headers=ADMIN, timeout=15).json()
         row = next((s for s in p["sessions"] if s["session_id"] == sid), None)
         assert row and row["identify"]
         assert row["identify"]["name"] == "TEST_ Prospect"
@@ -130,7 +138,7 @@ class TestEvent:
         assert r.status_code == 200
         requests.post(f"{PREFIX}/event", json={"session_id": sid, "kind": "ask_aria"}, timeout=15)
 
-        p = requests.get(f"{PREFIX}/pulse?limit=500", timeout=15).json()
+        p = requests.get(f"{PREFIX}/pulse?limit=500", headers=ADMIN, timeout=15).json()
         row = next((s for s in p["sessions"] if s["session_id"] == sid), None)
         assert row is not None
         kinds = [e["kind"] for e in row["events"]]
@@ -142,7 +150,7 @@ class TestEvent:
 # ─── /pulse structure ────────────────────────────────────────────
 class TestPulse:
     def test_pulse_shape(self):
-        r = requests.get(f"{PREFIX}/pulse", timeout=15)
+        r = requests.get(f"{PREFIX}/pulse", headers=ADMIN, timeout=15)
         assert r.status_code == 200
         j = r.json()
         assert "totals" in j and "sessions" in j
@@ -154,7 +162,7 @@ class TestPulse:
         assert times == sorted(times, reverse=True)
 
     def test_pulse_limit_param(self):
-        r = requests.get(f"{PREFIX}/pulse?limit=5", timeout=15)
+        r = requests.get(f"{PREFIX}/pulse?limit=5", headers=ADMIN, timeout=15)
         assert r.status_code == 200
         assert len(r.json()["sessions"]) <= 5
 
@@ -179,7 +187,7 @@ class TestE2EStripeScaling:
             "scenario": "scaling", "tab": "command",
         }, timeout=15)
 
-        p = requests.get(f"{PREFIX}/pulse?limit=500", timeout=15).json()
+        p = requests.get(f"{PREFIX}/pulse?limit=500", headers=ADMIN, timeout=15).json()
         row = next((s for s in p["sessions"] if s["session_id"] == sid), None)
         assert row is not None, "stripe/b2b/scaling session not visible in /pulse"
         assert row["mode"] == "b2b"
@@ -187,3 +195,9 @@ class TestE2EStripeScaling:
         assert row["company"] == "stripe.com"
         assert row["source"] is not None
         assert row["source"] == "gateway"
+
+
+# ─── access control (iter-security) ───────────────────────────────
+def test_pulse_and_recent_reject_anonymous():
+    for path in ("pulse", "recent"):
+        assert requests.get(f"{PREFIX}/{path}", timeout=15).status_code in (401, 403)

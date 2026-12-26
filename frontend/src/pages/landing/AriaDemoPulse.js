@@ -40,9 +40,14 @@ export default function AriaDemoPulse() {
       const url = new URL(window.location.href);
       const token = url.searchParams.get('token') || '';
       const qs = token ? `?limit=200&token=${encodeURIComponent(token)}` : '?limit=200';
-      const res = await fetch(`${apiUrl}/api/demo-analytics/pulse${qs}`);
-      if (res.status === 401) {
-        setError('This page is protected. Add ?token=<your-pulse-token> to the URL.');
+      const auth = localStorage.getItem('token');
+      const res = await fetch(`${apiUrl}/api/demo-analytics/pulse${qs}`, {
+        headers: auth ? { Authorization: `Bearer ${auth}` } : {},
+      });
+      if (res.status === 401 || res.status === 403) {
+        setError(auth && res.status === 403
+          ? 'Only the master admin can see Founder Pulse.'
+          : 'Sign in as the master admin to see Founder Pulse.');
         setLoading(false);
         return;
       }

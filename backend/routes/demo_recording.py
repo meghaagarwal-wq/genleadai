@@ -17,18 +17,22 @@ from __future__ import annotations
 
 import os
 import re
+import html as html_lib
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import requests
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, EmailStr
 
-from deps import db
+from deps import db, get_current_user
 
 router = APIRouter(prefix="/api/demo-recording", tags=["demo-recording"])
 _col = db["demo_recordings"]
+_send_rl = db["demo_recording_send_log"]
+SENDS_PER_HOUR = 10
+SENDS_PER_DAY = 40
 
 MAX_BYTES = 200 * 1024 * 1024   # 200 MB
 ALLOWED_MIME = {
@@ -157,14 +161,20 @@ class SendReq(BaseModel):
 
 
 @router.post("/send")
-def send_recording(req: SendReq):
+def send_recording(req: SendReq, current_user: dict = Depends(get_current_user)):
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", req.recording_id):
         raise HTTPException(400, "Bad recording id.")
+    sender = (current_user.get("email") or "").lower()
+    now = datetime.now(timezone.utc)
+    if (_send_rl.count_documents({"sender": sender, "at": {"$gte": now - timedelta(hours=1)}}) >= SENDS_PER_HOUR
+            or _send_rl.count_documents({"sender": sender, "at": {"$gte": now - timedelta(days=1)}}) >= SENDS_PER_DAY):
+        raise HTTPException(429, "Too many recording emails. Try again later.")
+    _send_rl.insert_one({"sender": sender, "at": now, "to": str(req.to_email).lower()})
     share_url = f"{_public_backend()}/api/demo-recording/{req.recording_id}"
-    brand = (req.brand or "your team").strip()[:80]
-    note  = (req.message or "").strip()[:600]
+    brand = html_lib.escape((req.brand or "your team").strip()[:80])
+    note  = html_lib.escape((req.message or "").strip()[:600]).replace("\n", "<br>")
 
-    subject = f"Here's your ARIA walkthrough — {brand}"
+    subject = f"Here's your ARIA walkthrough — {' '.join((req.brand or 'your team').split())[:80]}"
     html = f"""
 <div style="font-family: -apple-system, 'Plus Jakarta Sans', sans-serif; color:#17181C; line-height:1.55;">
   <p>Hi,</p>

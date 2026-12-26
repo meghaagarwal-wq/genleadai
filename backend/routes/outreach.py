@@ -73,8 +73,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from deps import db, leads_collection
-from routes.tenants import get_active_tenant
-from routes.compliance import can_send_outbound
+from routes.tenants import get_active_tenant, require_tenant_role
+from routes.compliance import can_send_email, can_send_outbound
 from routes.icps import fetch_icp
 
 router = APIRouter(prefix="/api/outreach", tags=["outreach"])
@@ -83,6 +83,8 @@ oc_col = db["outreach_campaigns"]
 ot_col = db["outreach_touchpoints"]
 ccs_col = db["contact_campaign_status"]
 ocl_col = db["outreach_campaign_logs"]
+LEGACY_EMAIL_IMPORT_ERROR = "No module named 'backend'"
+EMAIL_BACKLOG_STATUS = "held_email_backlog"
 tenants_col = db["tenants"]
 
 
@@ -316,6 +318,21 @@ async def create_campaign(payload: CampaignCreate, tenant: dict = Depends(get_ac
     }
     oc_col.insert_one(doc)
     return _scrub(doc)
+
+
+@router.get("/email-backlog")
+async def email_backlog(tenant: dict = Depends(require_tenant_role(["owner", "admin"]))):
+    """Campaign emails waiting because the old send path was broken. Nothing here is sent automatically."""
+    stuck = {"tenant_id": tenant["id"], "$or": [
+        {"status": EMAIL_BACKLOG_STATUS},
+        {"status": "active", "last_error": LEGACY_EMAIL_IMPORT_ERROR},
+    ]}
+    rows = list(ccs_col.find(stuck, {"_id": 0, "id": 1, "campaign_id": 1, "contact_id": 1, "current_step": 1,
+                                     "status": 1, "next_due_at": 1, "last_error": 1, "held_at": 1}).limit(500))
+    by_campaign: Dict[str, int] = {}
+    for r in rows:
+        by_campaign[r["campaign_id"]] = by_campaign.get(r["campaign_id"], 0) + 1
+    return {"total": len(rows), "by_campaign": by_campaign, "rows": rows}
 
 
 @router.get("/campaigns")
@@ -696,6 +713,29 @@ async def _send_one(status_row: dict) -> Dict[str, Any]:
             )
             return {"ok": False, "error": f"skipped:{gate.get('reason')}"}
 
+    # Emails that failed under the old broken import are held, never auto-released.
+    if touchpoint.get("channel") == "email" and status_row.get("last_error") == LEGACY_EMAIL_IMPORT_ERROR:
+        ccs_col.update_one({"id": status_row["id"]}, {"$set": {"status": EMAIL_BACKLOG_STATUS, "held_at": _now_iso()}})
+        return {"ok": False, "error": "held:email_backlog"}
+
+    # Email gate: skip only this step, keep the contact in the campaign.
+    if touchpoint.get("channel") == "email":
+        gate = can_send_email(lead)
+        if not gate.get("allow"):
+            ocl_col.insert_one({
+                "id": _new_id("ocl"),
+                "tenant_id": tenant_id,
+                "campaign_id": campaign_id,
+                "contact_id": contact_id,
+                "step_number": step,
+                "action": "skipped",
+                "skip_reason": gate.get("reason"),
+                "timestamp": _now_iso(),
+            })
+            patch = _apply_branch(status_row, "move_to_step", step + 1, None)
+            ccs_col.update_one({"id": status_row["id"]}, {"$set": patch})
+            return {"ok": False, "error": f"skipped:{gate.get('reason')}", "step_skipped": step}
+
     # Resolve ICP for tokens
     camp = oc_col.find_one({"id": campaign_id, "tenant_id": tenant_id}, {"_id": 0})
     icp = None
@@ -722,17 +762,17 @@ async def _send_one(status_row: dict) -> Dict[str, Any]:
             if not email:
                 error = "no_email"
             else:
-                from backend.email_delivery import send_email_safely  # type: ignore
-                # Optional — only used if available; fallback to noop otherwise.
-                try:
-                    result = send_email_safely(  # noqa: F821
-                        to=email,
-                        subject=f"From {tenant.get('name') or 'us'}",
-                        text=rendered,
-                    )
-                    sent_ok = bool(getattr(result, "delivered", False) or result.get("delivered") if isinstance(result, dict) else False)
-                except Exception as ee:
-                    error = f"email_send_failed:{ee}"
+                import html as _html
+                from email_delivery import send_email_safe
+                result = send_email_safe(
+                    to_email=email,
+                    subject=f"From {tenant.get('name') or 'us'}",
+                    html=_html.escape(rendered).replace("\n", "<br>"),
+                    purpose="outreach_campaign",
+                )
+                sent_ok = result.delivery_status == "sent"
+                if not sent_ok:
+                    error = f"email_{result.delivery_status}:{(result.detail or '')[:200]}"
         else:
             # linkedin / sms — log as an alert
             sent_ok = True
@@ -774,6 +814,9 @@ async def _send_one(status_row: dict) -> Dict[str, Any]:
         ccs_col.update_one({"id": status_row["id"]}, {"$set": update})
         return {"ok": True, "sent": True, "step": step}
 
+    if error and error.startswith("email_test_mode_forwarded"):
+        # Only the admin inbox got it; hold instead of re-forwarding every tick.
+        ccs_col.update_one({"id": status_row["id"]}, {"$set": {"status": EMAIL_BACKLOG_STATUS, "held_at": _now_iso()}})
     ocl_col.insert_one({
         "id": _new_id("ocl"),
         "tenant_id": tenant_id,
