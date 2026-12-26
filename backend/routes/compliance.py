@@ -85,7 +85,7 @@ def opt_out_phone(tenant_id: str, phone: str, reason: str = "stop_keyword") -> d
     return {"ok": True, "phone": norm}
 
 
-def can_send_outbound(tenant_id: str, lead: dict) -> dict:
+def can_send_outbound(tenant_id: str, lead: dict, channel: str = None) -> dict:
     """Gatekeeper used by the engine before any outbound send.
     Returns {allow: bool, reason: str}.
     """
@@ -95,6 +95,11 @@ def can_send_outbound(tenant_id: str, lead: dict) -> dict:
         return {"allow": False, "reason": "opted_out"}
     if not lead.get("opted_in"):
         return {"allow": False, "reason": "not_opted_in"}
+    # Per-channel consent: block only on an explicit False. Leads without the
+    # flag (older leads) and leads who messaged us first are not affected.
+    if channel in ("whatsapp", "email") and lead.get("opted_in_source") != "replied_first":
+        if lead.get(f"consent_{channel}") is False:
+            return {"allow": False, "reason": f"no_{channel}_consent"}
     if is_opted_out(tenant_id, lead.get("phone") or ""):
         return {"allow": False, "reason": "tenant_blocklisted"}
     return {"allow": True, "reason": "ok"}

@@ -678,7 +678,7 @@ async def _send_one(status_row: dict) -> Dict[str, Any]:
 
     # Compliance gate (re-use existing helper for WhatsApp).
     if touchpoint.get("channel") == "whatsapp":
-        gate = can_send_outbound(tenant_id, lead)
+        gate = can_send_outbound(tenant_id, lead, channel="whatsapp")
         if not gate.get("allow"):
             ocl_col.insert_one({
                 "id": _new_id("ocl"),

@@ -525,6 +525,7 @@ async def retry_event(event_id: str, tenant: dict = Depends(get_active_tenant), 
 async def _normalize_and_capture(tenant_id: str, raw: dict, source: str, request: Request) -> dict:
     """Common inbound path — normalize raw payload + route through existing capture."""
     from routes.lead_capture import CapturePayload, capture_lead
+    request.state.internal_capture = True  # server-side flag, not settable from the request body
     payload = CapturePayload(
         tenant_id=tenant_id,
         first_name=raw.get("first_name") or raw.get("name") or raw.get("firstName") or "Lead",
@@ -533,10 +534,16 @@ async def _normalize_and_capture(tenant_id: str, raw: dict, source: str, request
         phone=raw.get("phone") or raw.get("phone_number") or raw.get("mobile") or "",
         company=raw.get("company") or raw.get("company_name") or "",
         message=raw.get("message") or raw.get("notes") or raw.get("comments") or "",
-        consent=bool(raw.get("consent", True)),  # inbound webhooks assume consent
+        consent=str(raw.get("consent", "")).strip().lower() in ("true", "1", "yes"),  # only explicit consent counts
         utm_source=raw.get("utm_source"),
         utm_campaign=raw.get("utm_campaign"),
         utm_medium=raw.get("utm_medium"),
+        utm_content=raw.get("utm_content"),
+        utm_term=raw.get("utm_term"),
+        gclid=raw.get("gclid"),
+        fbclid=raw.get("fbclid"),
+        landing_page=raw.get("landing_page"),
+        referrer=raw.get("referrer"),
         source_detail=source,
     )
     try:

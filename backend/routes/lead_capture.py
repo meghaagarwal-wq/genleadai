@@ -131,6 +131,18 @@ class CapturePayload(BaseModel):
     utm_campaign: Optional[str] = None
     utm_medium: Optional[str] = None
     source_detail: Optional[str] = "website_widget"
+    utm_content: Optional[str] = None
+    utm_term: Optional[str] = None
+    gclid: Optional[str] = None
+    fbclid: Optional[str] = None
+    landing_page: Optional[str] = None
+    referrer: Optional[str] = None
+    website: Optional[str] = None
+    channels_used: Optional[str] = None
+    consent_whatsapp: bool = False
+    consent_email: bool = False
+    consent_text: Optional[str] = None
+    hp: Optional[str] = None  # honeypot
 
 
 @public_router.post("/capture")
@@ -140,10 +152,16 @@ async def capture_lead(payload: CapturePayload, request: Request):
     if not tenant:
         raise HTTPException(status_code=404, detail="Workspace not found")
 
+    if payload.hp:
+        # Honeypot filled in: bot. Return a normal-looking OK, create nothing.
+        return {"status": "ok", "lead_id": None, "deduplicated": False}
+
     cfg = widget_col.find_one({"tenant_id": payload.tenant_id}, {"_id": 0}) or {}
     if cfg.get("enabled") is False:
         raise HTTPException(status_code=403, detail="Lead capture is disabled for this workspace")
-    if cfg.get("require_consent", True) and not payload.consent:
+    _any_consent = bool(payload.consent or payload.consent_whatsapp or payload.consent_email)
+    _internal = bool(getattr(request.state, "internal_capture", False))
+    if cfg.get("require_consent", True) and not _any_consent and not _internal:
         raise HTTPException(status_code=400, detail="Consent required")
 
     # Origin allowlist (best-effort; if origin missing we allow)
@@ -151,6 +169,30 @@ async def capture_lead(payload: CapturePayload, request: Request):
     allowed = cfg.get("allowed_origins") or []
     if allowed and origin and not any(origin.startswith(o.strip().rstrip("/")) for o in allowed):
         raise HTTPException(status_code=403, detail=f"Origin {origin} not allowed for this widget")
+
+    # Per-channel consent. Legacy "consent" alone = both channels.
+    _legacy = bool(payload.consent and not payload.consent_whatsapp and not payload.consent_email)
+    _c_wa = bool(payload.consent_whatsapp or _legacy)
+    _c_em = bool(payload.consent_email or _legacy)
+    _consent_doc = {
+        "whatsapp": _c_wa,
+        "email": _c_em,
+        "text": payload.consent_text,
+        "at": _now(),
+        "source": "website_form",
+        "landing_page": payload.landing_page,
+        "ip": (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or None,
+    }
+    _consent_set = {}
+    if _any_consent:
+        _consent_set = {
+            "opted_in": True,
+            "opted_in_at": _now(),
+            "opted_in_source": "website_form",
+            "consent": _consent_doc,
+            "consent_whatsapp": _c_wa,
+            "consent_email": _c_em,
+        }
 
     # De-dupe by phone (last 10 digits) or email
     phone_clean = PHONE_RE.sub("", payload.phone or "")
@@ -161,6 +203,24 @@ async def capture_lead(payload: CapturePayload, request: Request):
     if not existing and payload.email:
         existing = leads_col.find_one({"tenant_id": payload.tenant_id, "email": str(payload.email)}, {"_id": 0})
 
+    def _dup_consent_set(ex):
+        """Merge consent on a repeat submission: channels can only be added."""
+        if not _any_consent:
+            return {}
+        ex = ex or {}
+        wa = bool(ex.get("consent_whatsapp")) or _c_wa
+        em = bool(ex.get("consent_email")) or _c_em
+        out = {
+            "opted_in": True,
+            "opted_in_at": _now(),
+            "consent": {**_consent_doc, "whatsapp": wa, "email": em},
+            "consent_whatsapp": wa,
+            "consent_email": em,
+        }
+        if ex.get("opted_in_source") != "replied_first":
+            out["opted_in_source"] = "website_form"
+        return out
+
     if existing:
         # Update existing lead — append source_history, bump score by +5, do NOT reset touchpoints
         leads_col.update_one(
@@ -170,10 +230,28 @@ async def capture_lead(payload: CapturePayload, request: Request):
                     "source": payload.utm_source, "campaign": payload.utm_campaign, "medium": payload.utm_medium,
                 }}},
                 "$inc": {"icp_score": 5},
-                "$set": {"updated_at": _now(), "last_activity_at": _now()},
+                "$set": {"updated_at": _now(), "last_activity_at": _now(), **_dup_consent_set(existing)},
             },
         )
         return {"status": "ok", "lead_id": existing["id"], "deduplicated": True}
+
+    # Attribution: all ad tags in one sub-document
+    attribution = {k: v for k, v in {
+        "utm_source": payload.utm_source,
+        "utm_medium": payload.utm_medium,
+        "utm_campaign": payload.utm_campaign,
+        "utm_content": payload.utm_content,
+        "utm_term": payload.utm_term,
+        "gclid": payload.gclid,
+        "fbclid": payload.fbclid,
+        "landing_page": payload.landing_page,
+        "referrer": payload.referrer,
+    }.items() if v}
+    attribution["captured_at"] = _now()
+    _src = (payload.utm_source or "").strip().lower()
+    _channel = _src or "website_widget"
+    _first = (payload.first_name or "").strip() or "Lead"
+    _full_name = f"{_first} {(payload.last_name or '').strip()}".strip()
 
     # Create new lead
     lead_id = str(uuid.uuid4())
@@ -190,16 +268,23 @@ async def capture_lead(payload: CapturePayload, request: Request):
         "icp_score": 50,
         "icp_tier": "warm",
         "lead_type": "B2C",
-        "source_channel": "website_widget",
+        "source_channel": _channel,
+        "name": _full_name,
+        "attribution": attribution,
+        "website": (payload.website or "").strip() or None,
+        "channels_used": payload.channels_used,
         "source_type": "website_widget",
         "source_detail": payload.source_detail or "website_widget",
         "utm_source": payload.utm_source,
         "utm_campaign": payload.utm_campaign,
         "utm_medium": payload.utm_medium,
         "source_history": [{"source": "website_widget", "at": _now()}],
-        "opted_in": bool(payload.consent),
-        "opted_in_at": _now() if payload.consent else None,
-        "opted_in_source": "website_form" if payload.consent else None,
+        "opted_in": _any_consent,
+        "opted_in_at": _now() if _any_consent else None,
+        "opted_in_source": "website_form" if _any_consent else None,
+        "consent": _consent_doc if _any_consent else None,
+        "consent_whatsapp": _c_wa,
+        "consent_email": _c_em,
         "needs_review": False,
         "stale": False,
         "high_intent": False,

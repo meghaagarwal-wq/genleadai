@@ -357,7 +357,7 @@ async def _send_one(row: dict) -> dict:
         return {"ok": False, "error": "missing_tenant_or_lead"}
 
     # Compliance gate
-    gate = can_send_outbound(tenant_id, lead)
+    gate = can_send_outbound(tenant_id, lead, channel=row.get("channel"))
     if not gate["allow"]:
         log_col.update_one({"id": row["id"]}, {"$set": {"status": "skipped", "fired_at": _now_iso(), "skip_reason": gate["reason"]}})
         return {"ok": False, "error": f"skipped:{gate['reason']}"}
