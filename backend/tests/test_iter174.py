@@ -70,11 +70,12 @@ class TestDemoRecording:
         assert len(g.content) == len(payload), f"Content size mismatch: {len(g.content)} vs {len(payload)}"
 
         # POST send
-        s = requests.post(
-            f"{BASE_URL}/api/demo-recording/send",
-            json={"recording_id": rec_id, "to_email": "test@example.com", "brand": "Acme"},
-            timeout=30,
-        )
+        body = {"recording_id": rec_id, "to_email": "test@example.com", "brand": "Acme"}
+        anon = requests.post(f"{BASE_URL}/api/demo-recording/send", json=body, timeout=30)
+        assert anon.status_code in (401, 403), "send must require sign-in"
+        lg = requests.post(f"{BASE_URL}/api/auth/login", json={"email": "admin@demo.com", "password": "Demo1234!"}, timeout=15)
+        auth = {"Authorization": f"Bearer {lg.json().get('token') or lg.json().get('access_token')}"}
+        s = requests.post(f"{BASE_URL}/api/demo-recording/send", json=body, headers=auth, timeout=30)
         assert s.status_code == 200, f"send failed: {s.status_code} {s.text}"
         sj = s.json()
         print("Send:", sj)
