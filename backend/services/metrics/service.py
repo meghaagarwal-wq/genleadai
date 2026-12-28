@@ -69,6 +69,10 @@ def load(ctx: Ctx) -> dict:
     costs = [{**x, "_local_date": x.get("date")} for x in repo.find(t, "fd_channel_costs", q)]
     hist = [{**x, "_local_date": local_date(x, "changed_date", "changed_at", tz)} for x in repo.find(t, "fd_deal_stage_history", q)]
     acts = [{**x, "_local_date": local_date(x, "date", "at", tz)} for x in repo.find(t, "fd_deal_activities", q)]
+    if any(d.get("source") == "hubspot" for d in deals):  # a connected CRM replaces CSV deals
+        deals = [d for d in deals if d.get("source") == "hubspot"]
+        hist = [h for h in hist if h.get("source") == "hubspot"]
+        acts = [a for a in acts if a.get("source") == "hubspot"]
     if ctx.mode == "hybrid" and ctx.view in ("b2b", "b2c"):
         keep = lambda r: (r.get("segment") or "b2b") == ctx.view  # noqa: E731
         leads, ads, costs = [x for x in leads if keep(x)], [x for x in ads if keep(x)], [x for x in costs if keep(x)]

@@ -7,9 +7,10 @@ import ChannelsTab from './ChannelsTab';
 import PipelineTab from './PipelineTab';
 import SourcesTab from './SourcesTab';
 import JourneyTab from './JourneyTab';
+import ReportsTab from './ReportsTab';
 
-const LABELS = { today: 'Today', channels: 'Channels', pipeline: 'Pipeline', journey: 'Journey', sources: 'Sources' };
-const PAGES = { today: TodayTab, channels: ChannelsTab, pipeline: PipelineTab, journey: JourneyTab, sources: SourcesTab };
+const LABELS = { today: 'Today', channels: 'Channels', pipeline: 'Pipeline', journey: 'Journey', sources: 'Sources', reports: 'Email reports' };
+const PAGES = { today: TodayTab, channels: ChannelsTab, pipeline: PipelineTab, journey: JourneyTab, sources: SourcesTab, reports: ReportsTab };
 
 function SetupBanner({ ctx }) {
   if (ctx.settings.timezone_confirmed && ctx.settings.enabled) return null;

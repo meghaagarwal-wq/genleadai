@@ -2332,6 +2332,12 @@ async def _start_stale_lead_loop():
 
 
 @app.on_event("startup")
+async def _start_founder_ops_loop():
+    from routes.founder_ops import founder_ops_loop
+    asyncio.create_task(founder_ops_loop())
+
+
+@app.on_event("startup")
 async def _start_retention_loop():
     asyncio.create_task(retention_loop())
     print("[Retention] Background loop started (24h tick)")

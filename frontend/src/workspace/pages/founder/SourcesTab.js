@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import api from '../../../config/api';
 import { Card, Title, V, Loading, ErrorBox, useFounder } from './ui';
 import { ImportPanel } from './ImportPanel';
+import { HubSpotCard } from './HubSpotCard';
 
 const TRUST = { exact: 'Exact', judged: 'Judged', estimated: 'Estimated' };
 const ago = (iso) => (iso ? new Date(iso).toLocaleString() : 'never');
@@ -114,6 +115,7 @@ export default function SourcesTab({ ctx }) {
             </li>))}</ul>
         </Card>
       )}
+      <HubSpotCard isDemo={ctx.is_demo} />
       <Definitions metrics={data.metrics} onChanged={reload} />
       <Card testid="sources-syncs" className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

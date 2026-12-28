@@ -44,7 +44,7 @@ def context(view: Optional[str] = None, tenant: dict = Depends(VIEW)):
     return {"role": role, "decisions_count": count, "mode": ctx.mode, "view": ctx.view, "currency": ctx.currency, "is_demo": ctx.is_demo,
             "settings": ctx.settings, "today": ctx.today.isoformat(),
             "tabs": ["today", "channels", "pipeline"] + (["journey"] if ctx.mode in ("b2b", "hybrid") else [])
-            + (["sources"] if role in ("owner", "admin") else []),
+            + (["sources", "reports"] if role in ("owner", "admin") else []),
             "can_edit": role in ("owner", "admin"), "can_export_all": role == "owner"}
 
 
@@ -182,6 +182,8 @@ def today(view: Optional[str] = None, tenant: dict = Depends(VIEW)):
     ctx = svc.Ctx(tenant, view)
     res = svc.compute(ctx)
     svc.save_snapshots(res)
+    from services.metrics import warnings as warn
+    early = warn.record(ctx, warn.evaluate(ctx, res))
     role = tenant.get("_member_role")
     cash = {"metric": "cash_runway", "value": None, "status": "not_connected",
             "reason": "Connect your accounting or bank data (coming in Phase 3).", "visible": role in ("owner", "admin")}
@@ -193,7 +195,9 @@ def today(view: Optional[str] = None, tenant: dict = Depends(VIEW)):
             "chart": _chart(ctx, res), "key_numbers": {"marketing_return": res["marketing_return"],
                                                         "likely_value": res["likely_value"], "cash_runway": cash,
                                                         "delivery": delivery},
-            "decisions": _decisions(ctx, res), "flags": res["flags"], "is_demo": ctx.is_demo}
+            "decisions": _decisions(ctx, res), "flags": res["flags"], "is_demo": ctx.is_demo,
+            "warnings": [{k: w.get(k) for k in ("key", "kind", "severity", "title", "detail", "held", "link", "first_seen")}
+                         for w in early]}
 
 
 @router.get("/today/explain")

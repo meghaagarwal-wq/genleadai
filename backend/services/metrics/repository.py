@@ -29,6 +29,10 @@ UNIQUE_KEYS = {
     "fd_settings": ["tenant_id"],
     "fd_decision_state": ["tenant_id", "key"],
     "fd_journey_state": ["tenant_id", "key"],
+    "fd_warnings": ["tenant_id", "key", "period", "view"],
+    "fd_report_recipients": ["tenant_id", "email"],
+    "fd_report_sends": ["tenant_id", "recipient_id", "period_key"],
+    "fd_connections": ["tenant_id", "provider"],
 }
 PLAIN = ["fd_sync_runs", "fd_import_batches", "fd_import_undo"]
 DATA_COLLECTIONS = ["fd_ad_spend_daily", "fd_channel_costs", "fd_deals", "fd_deal_stage_history",
@@ -104,6 +108,38 @@ def insert(tenant_id: str, name: str, doc: dict) -> dict:
 def update(tenant_id: str, name: str, query: dict, patch: dict, *, upsert: bool = False) -> int:
     r = db[name].update_one({**query, "tenant_id": tenant_id}, {"$set": patch}, upsert=upsert)
     return r.modified_count + (1 if r.upserted_id else 0)
+
+
+def update_many(tenant_id: str, name: str, query: dict, patch: dict) -> int:
+    return db[name].update_many({**query, "tenant_id": tenant_id}, {"$set": patch}).modified_count
+
+
+def delete(tenant_id: str, name: str, query: dict) -> int:
+    return db[name].delete_many({**query, "tenant_id": tenant_id}).deleted_count
+
+
+def claim(tenant_id: str, name: str, key: dict, patch: dict) -> bool:
+    """Atomic once-only claim on a unique key: False if already done or in progress."""
+    from pymongo.errors import DuplicateKeyError
+    ensure_indexes()
+    try:
+        db[name].update_one({**key, "tenant_id": tenant_id, "status": {"$nin": ["sent", "sending"]}},
+                            {"$set": patch, "$inc": {"attempts": 1}}, upsert=True)
+        return True
+    except DuplicateKeyError:
+        return False
+
+
+def find_all_tenants(name: str, query: dict) -> list:
+    """Background jobs only: rows across workspaces, each still carrying its own tenant_id."""
+    return list(db[name].find(query, {"_id": 0}))
+
+
+def find_by_token(name: str, field: str, token: str) -> Optional[dict]:
+    """Public confirm/unsubscribe links: the random token is the only key."""
+    if not token or len(token) < 20:
+        return None
+    return db[name].find_one({field: token}, {"_id": 0})
 
 
 def delete_batch(tenant_id: str, name: str, batch_id: str) -> int:
