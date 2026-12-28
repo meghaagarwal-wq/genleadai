@@ -118,12 +118,15 @@ def delete(tenant_id: str, name: str, query: dict) -> int:
     return db[name].delete_many({**query, "tenant_id": tenant_id}).deleted_count
 
 
-def claim(tenant_id: str, name: str, key: dict, patch: dict) -> bool:
-    """Atomic once-only claim on a unique key: False if already done or in progress."""
+def claim(tenant_id: str, name: str, key: dict, patch: dict, lease_minutes: int = 30) -> bool:
+    """Atomic once-only claim on a unique key: False if already sent or in progress (an abandoned claim expires)."""
+    from datetime import timedelta
     from pymongo.errors import DuplicateKeyError
     ensure_indexes()
+    cutoff = (datetime.now(timezone.utc) - timedelta(minutes=lease_minutes)).isoformat()
     try:
-        db[name].update_one({**key, "tenant_id": tenant_id, "status": {"$nin": ["sent", "sending"]}},
+        db[name].update_one({**key, "tenant_id": tenant_id, "$or": [{"status": {"$nin": ["sent", "sending"]}},
+                                                                    {"status": "sending", "started_at": {"$lt": cutoff}}]},
                             {"$set": patch, "$inc": {"attempts": 1}}, upsert=True)
         return True
     except DuplicateKeyError:

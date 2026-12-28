@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Optional
 
-from services.metrics import checks
+from services.metrics import calc, checks
 from services.metrics import repository as repo
 from services.metrics.money import fmt
 
@@ -36,9 +36,9 @@ def _forecast(ctx, res) -> list:
     out = [_w(f"forecast_below_target:{ctx.today:%Y-%m}", "forecast_below_target", "high" if gap * 10 >= t else "medium",
               f"{month} is heading for {f['display']}, {fmt(gap, cur)} short of target",
               f"Forecast {f['display']} against a target of {fmt(t, cur)}, with {left} day{'s' if left != 1 else ''} left.",
-              held=_held(f, r), money_minor=gap)]
-    if ctx.view == "b2b":
-        best = (res["rb"]["value"] or 0) + sum(int(d["value_minor"]) for d in res["due_deals"])
+              held=_held(f, r), money_minor=gap, link="/app/founder/pipeline")]
+    if ctx.view != "b2c" and not calc.gap_closers(r["value"] or 0, t, res["due_deals"]):
+        best = (r["value"] or 0) + sum(int(d["value_minor"]) for d in res["due_deals"])
         if best < t:
             out.append(_w(f"gap_not_closable:{ctx.today:%Y-%m}", "gap_not_closable", "high",
                           f"Even if every deal due in {month} closes, you finish {fmt(t - best, cur)} short",

@@ -183,8 +183,9 @@ def today(view: Optional[str] = None, tenant: dict = Depends(VIEW)):
     res = svc.compute(ctx)
     svc.save_snapshots(res)
     from services.metrics import warnings as warn
-    early = warn.record(ctx, warn.evaluate(ctx, res))
     role = tenant.get("_member_role")
+    found = warn.evaluate(ctx, res)
+    early = warn.record(ctx, found) if role in ("owner", "admin") else found
     cash = {"metric": "cash_runway", "value": None, "status": "not_connected",
             "reason": "Connect your accounting or bank data (coming in Phase 3).", "visible": role in ("owner", "admin")}
     delivery = {"metric": "delivery_at_risk", "value": None, "status": "not_connected",

@@ -203,7 +203,9 @@ def test_recipient_confirm_unsubscribe_roles_and_isolation(made, outbox):
     assert _api(a, "member").get("/api/founder/reports").status_code == 403
     assert _api(a, "viewer").post("/api/founder/hubspot/sync").status_code == 403
     doc = repo.find_one(a["id"], "fd_report_recipients", {"id": rid})
-    assert "Confirmed" in ca.get("/api/founder/reports/confirm", params={"token": doc["confirm_token"]}).text
+    assert "Yes, send me" in ca.get("/api/founder/reports/confirm", params={"token": doc["confirm_token"]}).text
+    assert repo.find_one(a["id"], "fd_report_recipients", {"id": rid})["status"] == "pending_confirmation"
+    assert "Confirmed" in ca.post("/api/founder/reports/confirm", data={"token": doc["confirm_token"]}).text
     assert repo.find_one(a["id"], "fd_report_recipients", {"id": rid})["status"] == "active"
     ca.get("/api/founder/reports/unsubscribe", params={"token": doc["unsubscribe_token"]})
     assert repo.find_one(a["id"], "fd_report_recipients", {"id": rid})["status"] == "unsubscribed"

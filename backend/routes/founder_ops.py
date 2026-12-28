@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Form, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, EmailStr, Field
 
@@ -136,7 +136,22 @@ def _page(title: str, msg: str) -> HTMLResponse:
 
 
 @router.get("/reports/confirm", response_class=HTMLResponse)
-def confirm(token: str):
+def confirm_page(token: str):
+    """Shows a button; mail scanners that open links do not confirm anyone."""
+    r = repo.find_by_token("fd_report_recipients", "confirm_token", token)
+    if not r:
+        return _page("Link not valid", "This confirmation link is not valid any more.")
+    return HTMLResponse(f"<!doctype html><meta name=viewport content='width=device-width'><title>Confirm reports</title>"
+                        f"<div style='font-family:Arial,sans-serif;max-width:480px;margin:15vh auto;padding:0 20px'>"
+                        f"<h1 style='font-size:22px'>Get these reports?</h1><p style='color:#555'>"
+                        f"{rep._e(rep.KINDS[r['frequency']])} report for {rep._e(r['email'])}.</p>"
+                        f"<form method='post'><input type='hidden' name='token' value='{rep._e(token)}'>"
+                        f"<button style='padding:10px 18px;border-radius:20px;border:0;background:#1f4d3a;color:#fff'>"
+                        f"Yes, send me these reports</button></form></div>")
+
+
+@router.post("/reports/confirm", response_class=HTMLResponse)
+def confirm(token: str = Form(...)):
     r = repo.find_by_token("fd_report_recipients", "confirm_token", token)
     if not r:
         return _page("Link not valid", "This confirmation link is not valid any more.")

@@ -26,7 +26,7 @@ export default function TodayTab({ view, openRecords, ctx, onCount }) {
   return (
     <div data-testid="today-tab">
       <Title testid="today-title" sub={data.headline.sub}>{data.headline.title}</Title>
-      <WarningList warnings={data.warnings} />
+      <WarningList warnings={data.warnings} view={view} />
       <Card testid="today-chart" className="mb-6">
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm" style={{ color: V.muted }}>
           <span>Booked so far <NumberButton display={data.revenue.display} testid="today-revenue"

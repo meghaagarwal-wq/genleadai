@@ -42,7 +42,7 @@ export default function FounderDashboard() {
   }, []);
   if (error) return <div className="p-6"><ErrorBox error={error} testid="founder-error" /></div>;
   if (!ctx) return <div className="p-6"><Loading testid="founder-loading" /></div>;
-  if (!ctx.tabs.includes(tab) || (tab === 'journey' && view === 'b2c')) return <Navigate to="/app/founder/today" replace />;
+  if (!ctx.tabs.includes(tab) || (tab === 'journey' && view === 'b2c')) return <Navigate to={`/app/founder/today${view ? `?view=${view}` : ''}`} replace />;
   if (!ctx.settings.enabled && !ctx.can_edit) {
     return <div className="p-6" data-testid="founder-off"><ErrorBox error="The founder dashboard is not turned on for this workspace." testid="founder-off-box" /></div>;
   }

@@ -60,12 +60,15 @@ def build(tenant: dict, audience: str, kind: str, today: Optional[date] = None) 
         headline = _headline(ctx, res)
         if audience == "investor":  # the sub-line names deals
             headline = {"title": headline["title"], "sub": None}
+        if fc["status"] in ("stale", "mismatch"):
+            headline = {**headline, "sub": " ".join(x for x in (headline.get("sub"), f"Check first: {fc['reason']}") if x)}
     figures += [_fig("Marketing return", res["marketing_return"]), _fig("New leads", res["leads"]),
                 _fig("Open pipeline" + (" today" if kind == "monthly" else ""), res["open_pipeline"])]
     if audience != "investor":
         figures += [_fig("Ad spend", res["spend"]), _fig("Likely from open deals" + (" today" if kind == "monthly" else ""), res["likely_value"])]
     snap = {"audience": audience, "kind": kind, "as_of": as_of.isoformat(), "period": res["period"], "currency": cur,
-            "workspace": tenant.get("name") or "Your workspace", "is_demo": ctx.is_demo, "headline": headline,
+            "workspace": tenant.get("name") or "Your workspace",
+            "scope": "Whole business (B2B + B2C)" if ctx.mode == "hybrid" else ctx.mode.upper(), "is_demo": ctx.is_demo, "headline": headline,
             "figures": figures, "channels": [], "warnings": [], "decisions": []}
     if audience != "investor":
         snap["channels"] = [{"label": c["label"], "revenue": c["revenue"]["display"],
@@ -101,7 +104,7 @@ def render(snap: dict, unsubscribe_url: Optional[str] = None) -> str:
         parts.append("<p style='display:inline-block;border:1px dashed #6b665c;border-radius:12px;padding:2px 10px;"
                      "font-size:12px;color:#6b665c'>Sample data</p>")
     parts.append(f"<p style='color:#6b665c;font-size:13px;margin:0'>{_e(snap['workspace'])} · "
-                 f"{_e(KINDS[snap['kind']])} report for {_e(AUDIENCES[snap['audience']].lower())}s · as of {_e(snap['as_of'])}</p>")
+                 f"{_e(KINDS[snap['kind']])} report for {_e(AUDIENCES[snap['audience']].lower())}s · {_e(snap.get('scope'))} · as of {_e(snap['as_of'])}</p>")
     parts.append(f"<h1 style='font-size:24px;line-height:1.25;margin:8px 0'>{_e(snap['headline']['title'])}</h1>")
     if snap["headline"].get("sub"):
         parts.append(f"<p style='color:#6b665c'>{_e(snap['headline']['sub'])}</p>")

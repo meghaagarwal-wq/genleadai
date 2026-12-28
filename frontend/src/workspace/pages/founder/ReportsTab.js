@@ -86,7 +86,7 @@ function Preview({ isDemo }) {
           <button type="button" onClick={test} disabled={isDemo} data-testid="preview-send-test" className="rounded-full px-4 py-1.5 text-sm disabled:opacity-50" style={{ border: `1px solid ${V.line}` }}>Send a test to me</button>
         </div>
       </div>
-      <p className="mt-1 text-sm" style={{ color: V.muted }}>{WHAT[aud]}</p>
+      <p className="mt-1 text-sm" style={{ color: V.muted }}>{WHAT[aud]}{p?.snapshot?.scope ? ` Covers: ${p.snapshot.scope}.` : ''}</p>
       {!p ? <div className="mt-4"><Loading testid="preview-loading" /></div> : p.error ? <p className="mt-4" style={{ color: V.coral }}>{p.error}</p> : (
         <>
           <p className="mt-4 text-sm" data-testid="preview-subject"><span style={{ color: V.muted }}>Subject: </span>{p.subject}</p>

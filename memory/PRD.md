@@ -2132,3 +2132,15 @@ Backlog ideas: shared filter bar (segment/owner), mobile-friendly stage move on 
 
 ## Founder dashboard (Dec 2026)
 See memory/founder_dashboard_plan.md (plan + user answers) and memory/CHANGELOG.md (built). Status: 1A-1 + 1A-2 done; Phase 2 next (needs user's 'continue'); WhatsApp strict consent for existing journeys awaits user's yes.
+
+## 2026-12-28 — Phase 2 (email reports + early warnings) and 1B HubSpot read-only
+- Early warnings (`services/metrics/warnings.py`): forecast short of target, target out of reach even if every due deal closes, a channel that is losing money (return below 1×, at least 5% of spend), tools disagreeing, a source out of date. Warnings are held (not emailed) while their figures are stale or mismatched, or while today's spend looks unusual. Stored in `fd_warnings` with first-seen and resolved dates. Shown on the Today tab.
+- Email reports (`services/metrics/reports.py`, `routes/founder_ops.py`, tab `/app/founder/reports`): recipients are founder / investor / team lead, sent weekly (Mon 08:00, month to date) or monthly (on the 1st, the month just finished). Anyone else confirms first (confirm button, POST). Every email has an unsubscribe link. Each send is one saved snapshot per recipient and period (`fd_report_sends`), claimed atomically with a 30-minute lease and at most 3 attempts. Investors get no deal or contact names. Founders get early-warning alert emails once per warning. The demo workspace never sends. Background `founder_ops_loop` runs every 10 minutes.
+- HubSpot read-only (`services/connectors/hubspot.py`): the workspace pastes a private-app token, stored encrypted in `fd_connections` and never returned. The first connect does a full sync. After that: an hourly incremental sync on hs_lastmodifieddate, and a nightly 30-day reread that soft-removes archived deals. Maps stage labels, probability, won date (by close date), contact email, company and stage history. Deals with no amount are skipped and counted. While connected, HubSpot deals replace CSV deals. Disconnecting deletes the HubSpot rows, so CSV deals come back. Only GET, /search and /batch/read are called.
+- Tests: backend/tests/test_founder_phase2.py (14), test_founder_phase2_api.py (23, testing agent). iteration_182: all passing; its UX notes are fixed.
+
+### Backlog
+- P1: Google Ads / Meta Ads read paths (rest of 1B); Zoho CRM + Pipedrive (1C).
+- P1: WhatsApp strict consent for existing journeys (waiting on user yes).
+- P2: Monday plan, decision log, forecast record view (rest of Phase 2); Phase 3 Business tab; Phase 4 Ask ARIA.
+- Known gap: /api/demo-recording/upload is still public.
