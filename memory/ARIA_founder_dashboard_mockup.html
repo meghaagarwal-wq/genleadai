@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARIA founder dashboard</title>
+<meta name="claude:search" content="A clickable prototype of a founder's single source of truth. Switch between a B2B and a B2C company to see revenue forecast, return by channel, a 32-step B2B touchpoint journey as a flowchart and board, pipeline, actions, cash, team and delivery, plus an email report to preview and copy. Warm cream and deep green business dashboard, KPI cockpit, sample data.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Outfit:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fdfbf7,#0c0a09);--card:light-dark(#fff,#1c1917);--ink:light-dark(#1c1917,#fafaf9);--mut:light-dark(#5f5953,#b5aea8);--line:light-dark(#e2ded8,#35302c);--pri:light-dark(#0f4c3a,#34d399);--onpri:light-dark(#fff,#0c0a09);--soft:light-dark(#eaf2ee,#0b3b2e);--cor:light-dark(#b8432a,#fb8a77);--corbar:#e06d53;--hero:light-dark(#0f4c3a,#0a3428)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3,.big{font-family:Outfit,Manrope,sans-serif;font-weight:500;line-height:1.12;letter-spacing:-.015em;margin:0;text-wrap:balance}
+h2{font-size:clamp(26px,3.4vw,34px)}h3{font-size:20px}p{margin:0}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(4vw,16px)}
+.mut{color:var(--mut)}.sm{font-size:14px}.bad{color:var(--cor);font-weight:600}.good{color:var(--pri);font-weight:600}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 16px;font-weight:600}
+button.p{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
+select,input[type=time],textarea{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 12px;min-height:44px;max-width:100%}
+textarea{width:100%;resize:vertical;line-height:1.5}
+:focus-visible{outline:3px solid var(--corbar);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:3px;background:var(--card)}
+.seg button{border:0;background:none;border-radius:99px;padding:6px 16px;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--pri);color:var(--onpri)}
+.head{display:flex;flex-wrap:wrap;gap:14px 24px;justify-content:space-between;align-items:end;margin-bottom:24px}
+.head p{margin-top:8px;max-width:64ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,2.4vw,28px)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px}
+.bar{height:12px;border-radius:4px;background:var(--pri);min-width:2px}.bar.c{background:var(--corbar)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:14px;color:var(--mut);font-weight:600}th,td{padding:12px 12px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}.r{text-align:right}
+section.v{padding-block:clamp(28px,4vw,52px)}[hidden]{display:none!important}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 8em;text-align:start}.stack td::before{content:attr(data-l);float:left;width:7.5em;margin-left:-8em;color:var(--mut);font-size:14px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding-block:14px}
+.logo{font:600 24px Outfit,sans-serif;color:var(--pri)}
+.top .co{flex:1 1 180px;line-height:1.3}
+nav{border-block:1px solid var(--line);background:var(--card)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;padding:12px 14px;color:var(--mut);text-decoration:none;font-weight:600;border-bottom:3px solid transparent}
+nav a[aria-current=page]{color:var(--pri);border-color:var(--pri)}
+nav b{background:var(--corbar);color:#1c1917;border-radius:99px;padding:1px 8px;font-size:13px;margin-left:4px}
+</style>
+<header class="wrap top">
+  <span class="logo">ARIA</span>
+  <div class="co"><strong id="co"></strong><div class="sm mut">Sample company and figures, as of 26 December 2026</div></div>
+  <div class="seg" role="group" aria-label="Business type"><button id="mb2b" data-mode="b2b">B2B</button><button id="mb2c" data-mode="b2c">B2C</button></div>
+</header>
+<nav aria-label="Dashboard"><div class="wrap" id="nav">
+  <a href="#today">Today<b id="cnt"></b></a><a href="#channels">Channels</a><a href="#journey" id="nj">Journey</a><a href="#pipeline">Pipeline</a><a href="#business">Business</a><a href="#report">Email report</a><a href="#sources">Sources</a>
+</div></nav>
+<main>
+
+<style>
+.hero{background:var(--hero);color:#fff;padding-block:clamp(26px,4vw,48px)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(32px,4.4vw,50px)}
+.hero p{margin-top:16px;color:#dcebe4;max-width:44ch}
+.hero svg{width:100%;height:300px;display:block;overflow:visible}
+@media(max-width:820px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.hero svg{height:230px}}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.keys a{color:inherit;text-decoration:none;padding:22px 20px 22px 0}
+.keys a+a{padding-left:20px;border-left:1px solid var(--line)}
+.keys .big{font-size:clamp(28px,3.4vw,40px);display:block;margin:4px 0}
+.keys a:hover .big{color:var(--pri)}
+@media(max-width:820px){.keys{grid-template-columns:repeat(2,minmax(0,1fr))}.keys a:nth-child(3){padding-left:0;border-left:0}.keys a:nth-child(n+3){border-top:1px solid var(--line)}}
+.act{border-top:1px solid var(--line)}
+.act>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px;padding:18px 0;cursor:pointer;list-style:none}
+.act>summary::-webkit-details-marker{display:none}
+.act strong{font-size:18px}.act .val{font:500 20px Outfit,Manrope,sans-serif;text-align:right}
+.act .in{padding:0 0 22px;display:grid;gap:12px;max-width:760px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.done{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:10px 0;color:var(--mut)}
+</style>
+<div id="today">
+  <div class="hero"><div class="wrap"><div><h1 id="h1"></h1><p id="hp"></p></div><svg id="chart" role="img" aria-label="Revenue this month against target, with forecast"></svg></div></div>
+  <div class="wrap">
+    <div class="keys" id="keys"></div>
+    <section class="v"><div class="head"><div><h2 id="acth"></h2><p class="mut">Ordered by money at stake. Open one to see the email ARIA has drafted. Nothing goes out until you approve it.</p></div></div>
+    <div id="acts"></div></section>
+  </div>
+</div>
+
+<style>
+.ch{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) 92px;gap:6px 20px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.ch .bs{display:grid;gap:5px}.bl{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:10px;align-items:center;font-size:14px}
+.ch .big{font-size:28px;text-align:right}
+@media(max-width:600px){.ch{grid-template-columns:minmax(0,1fr) auto}.ch .bs{grid-column:1/-1;grid-row:2}}
+.shift{background:var(--soft);border-radius:18px;padding:clamp(18px,2.6vw,32px);margin-top:28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px 48px;align-items:center}
+.shift label{display:grid;gap:6px;font-weight:600}.shift input[type=range]{width:100%;height:44px;accent-color:var(--pri)}
+.shift .big{font-size:clamp(34px,5vw,52px)}
+</style>
+<section class="v wrap" id="channels" hidden>
+  <div class="head"><div><h2 id="chh"></h2><p class="mut" id="chp"></p></div>
+  <div class="seg" role="group" aria-label="Period"><button id="pm" data-per="m">This month</button><button id="pq" data-per="q">Last 90 days</button></div></div>
+  <div id="chs"></div>
+  <div class="shift"><div style="display:grid;gap:14px"><h3>Try moving budget</h3>
+    <div class="two" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px"><label for="sf">From<select id="sf"></select></label><label for="st">To<select id="st"></select></label></div>
+    <label for="sa"><span>Amount: <span id="sav"></span></span><input type="range" id="sa" min="0" max="100" value="50"></label></div>
+    <div><div class="big" id="sr"></div><p id="sn" style="margin-top:8px"></p><p class="sm mut" style="margin-top:8px">An estimate. It assumes added spend earns half of what that channel earns today, because returns drop as you scale.</p></div></div>
+</section>
+
+<style>
+.jt{display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:space-between;margin-bottom:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border-radius:99px;display:flex;gap:8px;align-items:center;padding:6px 14px}.chips button[aria-pressed=true]{border-color:var(--pri);background:var(--soft)}
+.dot{width:11px;height:11px;border-radius:50%;flex:none;background:var(--c)}
+.email{--c:#3b82f6}.li-in{--c:#7c5cc4}.sdr{--c:#e8862e}.wa{--c:#22a35a}
+.cols{display:grid;grid-template-columns:repeat(5,minmax(200px,1fr));gap:16px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 2px 16px;align-items:start}
+.col{scroll-snap-align:start}.col>header{min-height:92px}.col header p{font-size:14px;color:var(--mut)}
+.node{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:400;position:relative;margin-bottom:20px;line-height:1.35}
+.node:hover{border-color:var(--pri)}.node::after{content:"";position:absolute;left:50%;top:100%;height:20px;border-left:2px solid var(--mut);opacity:.6}
+.node .k{display:flex;gap:7px;align-items:center;font-size:13px;color:var(--mut);margin-bottom:3px}.node .k span:last-child{margin-left:auto}
+.node strong{font-size:15px}.node .rp{font-size:13px;color:var(--mut);display:block;margin-top:3px}
+.dim{opacity:.25}.off strong{text-decoration:line-through}
+.dec{background:var(--pri);color:var(--onpri);border-radius:12px;padding:12px;font-weight:600;text-align:center}
+.out{display:grid;gap:8px;margin-top:8px}.out div{border-radius:12px;padding:9px 12px;font-size:14px;border:1px solid var(--line)}.out .y{background:var(--soft)}
+.stop{border:1px solid var(--cor);border-radius:12px;padding:12px 16px;margin:8px 0 28px}
+.kan{min-height:180px;border-radius:16px;background:var(--soft);padding:12px}.kan.over{outline:2px dashed var(--pri)}.kan header{min-height:62px}
+.acc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;display:grid;gap:5px;font-size:14px;cursor:grab}.acc strong{font-size:16px}.acc select{width:100%}
+.perf{display:grid;gap:14px;margin-top:16px}.perf .bl{grid-template-columns:110px minmax(0,1fr) 150px}
+@media(max-width:600px){.perf .bl{grid-template-columns:86px minmax(0,1fr) 92px}}
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:24px;width:min(560px,calc(100vw - 24px));max-height:88vh;overflow:auto}dialog::backdrop{background:#0008}
+.dl{display:grid;gap:14px}.dl label{display:grid;gap:6px;font-weight:600}
+</style>
+<section class="v wrap" id="journey" hidden>
+  <div class="head"><div><h2 id="jh"></h2><p class="mut" id="jp"></p></div>
+  <div class="seg" role="group" aria-label="Journey view"><button id="jvf" data-jv="f">Flowchart</button><button id="jvp" data-jv="p">Pipeline</button></div></div>
+  <div class="jt"><div class="chips" id="jc" role="group" aria-label="Filter by channel"></div></div>
+  <div class="cols" id="jb" tabindex="0" aria-label="Journey stages, scroll sideways for more"></div>
+  <p class="stop" id="jstop"><strong>One rule covers every channel:</strong> if someone says no or unsubscribes, all remaining steps stop. WhatsApp steps only go to people who agreed to WhatsApp messages.</p>
+  <div class="card"><h3>Which channel gets replies</h3><p class="sm mut">Sample results for the last 90 days.</p><div class="perf" id="jr"></div></div>
+  <dialog id="jd" aria-labelledby="jdt"><div class="dl"><div><p class="mut sm" id="jdk"></p><h3 id="jdt"></h3></div>
+    <label for="jdc">Channel<select id="jdc"></select></label>
+    <label for="jdm">Message or call notes<textarea id="jdm" rows="6"></textarea></label>
+    <p id="jdr" class="sm"></p>
+    <div class="row"><button class="p" id="jds">Save step</button><button id="jdo"></button><button id="jdx">Close</button></div></div></dialog>
+</section>
+
+<style>
+.fun{display:grid;gap:14px;margin-top:18px}.fun .bar{height:34px;border-radius:6px}
+.fun div>span{display:flex;justify-content:space-between;gap:12px;margin-bottom:4px}
+</style>
+<section class="v wrap" id="pipeline" hidden>
+  <div class="head"><div><h2 id="ph"></h2><p class="mut" id="pp"></p></div></div>
+  <div class="card" style="margin-bottom:20px"><table class="stack"><thead id="dh"></thead><tbody id="deals"></tbody></table></div>
+  <div class="two"><div class="card"><h3 id="fh"></h3><div class="fun" id="fun"></div></div><div class="card"><h3>Where it gets stuck</h3><div id="stuck" style="display:grid;gap:16px;margin-top:18px"></div></div></div>
+</section>
+
+<style>
+.io{display:grid;gap:18px;margin-top:18px}.io .bl{grid-template-columns:28px minmax(0,1fr) 72px}
+.li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:14px 0;border-top:1px solid var(--line)}.li:first-child{border:0}
+</style>
+<section class="v wrap" id="business" hidden>
+  <div class="head"><div><h2 id="bh"></h2><p class="mut" id="bp"></p></div></div>
+  <div class="two" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))">
+    <div class="card"><h3>Money in and out</h3><div class="io" id="io"></div></div>
+    <div class="card"><h3 id="oh"></h3><div class="fun" id="owe"></div></div>
+    <div class="card"><h3>Team workload</h3><p class="sm mut">Share of available hours already booked. Above 90% is a risk.</p><div class="fun" id="team"></div></div>
+    <div class="card"><h3>Delivery</h3><div id="del" style="margin-top:6px"></div></div>
+  </div>
+</section>
+
+<style>
+.rep{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:820px){.rep{grid-template-columns:minmax(0,1fr)}}
+.set{display:grid;gap:18px}.set>label{display:grid;gap:6px;font-weight:600}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:0;margin-bottom:4px}
+.ck{display:flex;gap:10px;align-items:center;min-height:44px}.ck input{width:20px;height:20px;accent-color:var(--pri)}
+.mail{background:#fff;color:#1c1917;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.mail .mh{padding:16px 24px;border-bottom:1px solid #e2ded8;font-size:14px;color:#5f5953}
+.mail .mh strong{display:block;font-size:17px;color:#1c1917}
+.mail .mb{padding:26px 24px;display:grid;gap:24px;max-width:640px}
+.mail h2{font-size:27px;color:#0f4c3a}.mail h3{font-size:18px;margin-bottom:8px}
+.mail .ln strong{flex:none;max-width:60%}.mail .ln{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid #e2ded8}
+</style>
+<section class="v wrap" id="report" hidden>
+  <div class="head"><div><h2>The same numbers, in their inbox</h2><p class="mut">Each person gets only the sections you allow. The email reads from the dashboard, so the two always agree.</p></div></div>
+  <div class="rep"><div class="set card">
+    <label for="who">Preview the email for<select id="who"><option value="founder">You, the founder</option><option value="investor">Investors</option><option value="team">Team leads</option></select></label>
+    <fieldset><legend>Sections they see</legend><div id="inc"></div></fieldset>
+    <label for="freq">Send<select id="freq"><option>Every weekday</option><option>Every Monday</option><option>First of the month</option></select></label>
+    <label for="at">At<input type="time" id="at" value="08:00"></label>
+    <button class="p" id="copy">Copy email text</button><p class="sm mut" id="cst" role="status">This is a prototype, so no emails are sent from here.</p>
+  </div><div class="mail" id="mail"></div></div>
+</section>
+
+<section class="v wrap" id="sources" hidden>
+  <div class="head"><div><h2>One definition for every number</h2><p class="mut">When two tools disagree, this page says which one ARIA uses and why.</p></div></div>
+  <div class="card" style="margin-bottom:20px"><table class="stack"><thead><tr><th>Number</th><th>What it means</th><th>Comes from</th><th>Updated</th></tr></thead><tbody id="src"></tbody></table></div>
+  <div class="card"><h3>Where your tools disagree</h3><div id="mis" style="margin-top:6px"></div></div>
+  <details style="margin-top:24px"><summary style="cursor:pointer;font-weight:600;padding:10px 0">Try it with your own channel figures</summary>
+    <div style="display:grid;gap:12px;max-width:640px"><label for="own" class="mut">One channel per line: name, spend, leads, <span id="wl"></span>, revenue. Use plain rupees without commas inside numbers. It replaces this month's channels until you reload.</label>
+    <textarea id="own" rows="5" placeholder="Google Ads, 240000, 61, 2, 640000"></textarea><div class="row"><button class="p" id="use">Use my figures</button><button id="rst">Back to sample</button><span id="ost" role="status" class="sm"></span></div></div></details>
+</section>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i),E=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const L=1e5,sum=(a,k)=>a.reduce((t,x)=>t+x[k],0);
+const F=n=>{const a=Math.abs(n),s=n<0?'−':'';return s+(a>=1e7?'₹'+(a/1e7).toFixed(2)+'\u00a0Cr':a>=1e5?'₹'+(Math.round(a/1e4)/10).toFixed(1)+'\u00a0L':'₹'+Math.round(a).toLocaleString('en-IN'))};
+const C=(s)=>s.map(([n,sp,l,w,r])=>({n,sp:sp*L,l,w,r:r*L}));
+const D={
+b2b:{co:'Northpeak Software',won:'deals won',target:60*L,repeat:14*L,
+ days:[[1,0],[5,6.1],[10,15.4],[15,24.8],[20,37.9],[26,48.2]],
+ m:C([['LinkedIn outreach',1.1,42,3,12.6],['Referrals',.2,9,2,8.2],['Google Ads',2.4,61,2,6.4],['Email outreach',.6,38,2,5.8],['Meta Ads',1.8,74,1,1.2]]),
+ q:C([['LinkedIn outreach',3.2,118,9,36.4],['Referrals',.5,31,7,27.8],['Google Ads',7.4,176,6,20.1],['Email outreach',1.9,109,5,14.9],['Meta Ads',5.6,231,2,3.4]]),
+ shift:['Meta Ads','LinkedIn outreach'],
+ dh:['Deal','Stage','Value','Chance','Likely value','Expected'],
+ deals:[['Kestrel Logistics','Negotiation',8,80,'29 Dec',1],['Auralis Health','Proposal',6,50,'30 Dec',1],['Tarn Energy','Negotiation',11,80,'9 Jan'],['Fennel Foods','Proposal',9.5,50,'14 Jan'],['Quillstone Legal','Discovery',5.5,20,'22 Jan'],['Brightloom Textiles','Discovery',12,20,'28 Jan']],
+ fun:[['Leads',224],['Qualified',45],['Proposal sent',19],['Won',10]],fh:'From lead to customer, this month',
+ stuck:[['Proposals wait 9 days for a first follow-up','Deals followed up within 3 days closed twice as often this quarter.'],['Only 5% of Meta leads qualify','Most are students and job seekers, outside your ideal customer profile.'],['Two discovery calls have no next step','Quillstone Legal and Brightloom Textiles, ₹17.5 L together.']],
+ cash:142*L,io:[['September',50,58],['October',49,61],['November',53,62],['December so far',51,57]],
+ oh:'Money customers owe you',owe:[['Not due yet',9.1],['Up to 30 days late',6.4],['More than 30 days late',3.4]],
+ team:[['Delivery',94],['Support',88],['Marketing',82],['Sales',71]],
+ del:[['Pellworth onboarding','6 days late','Waiting for data access',1],['Halden Retail rollout','On track','Goes live 8 January'],['Oakmere integration','On track','Testing this week'],['Sundry & Co. renewal setup','On track','Due 30 December']],
+ acts:[['k','Kestrel Logistics asked for new payment terms',8,'Negotiation, expected 29 December. Their last email has waited 2 days.','Anika at Kestrel Logistics','Payment terms for Kestrel','Hi Anika,\n\nThank you for the clear note on payment terms. We can split the first year into two payments: half on signing and half on 1 April.\n\nIf that works, I will send the updated agreement today so your team can start in January.\n\nBest,\nRohan'],
+  ['a','Auralis Health has gone quiet on its proposal',6,'They opened the proposal four times, but nobody has followed up since 21 December.','Dr. Mehul at Auralis Health','Questions on the proposal?','Hi Mehul,\n\nI wanted to check whether the proposal answers what your team needs, especially on data security.\n\nWould a 20-minute call on Monday help? I can bring our security lead.\n\nBest,\nRohan'],
+  ['h','Halden Retail is 18 days late on an invoice',4.6,'Invoice 1042. It is your largest overdue payment.','Accounts at Halden Retail','Invoice 1042','Hello,\n\nInvoice 1042 for ₹4.6 L was due on 8 December. Could you confirm the payment date, or tell us if anything is missing from your side?\n\nI have attached a copy for reference.\n\nThank you,\nRohan'],
+  ['o','New hot lead: Devika Rao, COO at Orrin Freight',4,'91% match to your ideal customer. She posted this week about replacing manual dispatch.','Devika Rao','Your post on dispatch','Hi Devika,\n\nYour post about dispatch running on spreadsheets stood out, because we hear it from many freight teams at your size.\n\nWould it be useful to see how one of them moved off spreadsheets in six weeks?\n\nBest,\nRohan'],
+  ['p','Pellworth onboarding is 6 days late',3.2,'The team is waiting for data access. The renewal is in March.','Sara at Pellworth','Getting your onboarding back on track','Hi Sara,\n\nWe are six days behind on your onboarding, and I want to fix that this week. The one thing we need is read access to your orders database.\n\nCould your IT lead join us for 15 minutes on Monday?\n\nBest,\nRohan']],
+ mis:[['Meta Ads leads','Meta says 96. ARIA counts 74.','22 were repeat submissions with the same email or phone.'],['December revenue','The CRM says ₹51.4 L. ARIA counts ₹48.2 L.','One won deal was entered twice in the CRM.'],['Signed agreements','One won deal has none.','ARIA still counts it as revenue, but flags it until the agreement is added.']],src:['CRM','deal marked won, on the date it was won']},
+b2c:{co:'Marigold Home',won:'orders',target:90*L,repeat:4.4*L,
+ days:[[1,0],[5,13.2],[10,28.9],[15,45.1],[20,63.8],[26,81.6]],
+ m:C([['Meta Ads',14.2,1840,512,28.4],['Google Ads',9.6,1120,436,26.2],['Email',.4,880,212,11.6],['Instagram posts',.9,640,148,7.9],['Influencers',5.2,410,61,3.1]]),
+ q:C([['Meta Ads',41.5,5320,1460,80.6],['Google Ads',28.1,3290,1275,76.4],['Email',1.2,2510,618,33.9],['Instagram posts',2.6,1870,431,22.8],['Influencers',15.8,1180,168,8.7]]),
+ shift:['Influencers','Google Ads'],
+ dh:['Waiting revenue','Type','Value','Chance','Likely value','Expected'],
+ deals:[['Unfinished checkouts','Last 14 days',14.5,22,'By 31 Dec'],['Customers due to reorder','Bought 60 to 90 days ago',8.8,30,'By 15 Jan'],['Bulk and gifting enquiries','Quotes sent',6.2,45,'By 10 Jan'],['Back-in-stock waitlist','Brass lamp',2.4,60,'By 20 Jan']],
+ fun:[['Leads',4890],['Added to cart',2240],['Started checkout',1660],['Ordered',1369]],fh:'From lead to order, this month',
+ stuck:[['More than half of leads never add to cart','Phone visitors drop most on the product size guide.'],['Delivery charges appear late','Most unfinished checkouts stop at the shipping step.'],['Influencer visitors rarely buy','They cost ₹8,525 for each order, against ₹2,202 on Google Ads.']],
+ cash:96*L,io:[['September',70,69],['October',74,71],['November',88,79],['December so far',79,86]],
+ oh:'Payouts and invoices owed to you',owe:[['Not due yet',11.2],['Up to 30 days late',2.9],['More than 30 days late',.8]],
+ team:[['Packing and dispatch',96],['Customer care',91],['Marketing',78],['Design',64]],
+ del:[['Brass lamp stock','9 days left','Reorder takes 14 days',1],['Orders shipped on time','96%','Target is 95%'],['Returns','4.1%','Down from 5.0% in November'],['January collection','On track','Photos on 3 January']],
+ acts:[['u','318 people left a full cart in the last 14 days',14.5,'About one in five usually comes back after a reminder.','318 customers with unfinished checkouts','Still thinking it over?','Hello,\n\nYour cart at Marigold Home is saved, and everything in it is still in stock.\n\nDelivery is free on orders above ₹2,500. If you have a question about size or finish, just reply to this email.\n\nMarigold Home'],
+  ['b','The brass lamp sells out in 9 days',7.8,'It is your best seller, and a reorder takes 14 days.','Joseph at Copperline Works','Reorder: brass lamp','Hi Joseph,\n\nWe would like to reorder 600 brass lamps. Could you confirm the price and the earliest dispatch date?\n\nIf part of the order can leave by 4 January, we will arrange pickup.\n\nThank you,\nTara'],
+  ['g','A hotel group asked for 140 bedside lamps',3.9,'The quote has waited 3 days for a reply.','Purchasing at Larkfield Hotels','Your quote for 140 lamps','Hello,\n\nThank you for thinking of us for your new rooms. We can supply 140 bedside lamps for ₹3.9 L, delivered in five weeks.\n\nShall I send one sample in each finish on Monday?\n\nBest,\nTara'],
+  ['i','Influencer spend is losing money',5.2,'₹5.2 L spent this month has brought back ₹3.1 L.','Marketing lead','Pause new influencer deals','Hi Imran,\n\nInfluencer campaigns have returned ₹0.60 for each rupee this month. Please hold new deals until we review them on Tuesday.\n\nCould you bring results by creator, so we keep the ones that work?\n\nThanks,\nTara'],
+  ['r','24 refund requests are older than 3 days',.9,'Your promise to customers is 48 hours.','Customer care lead','Clear older refunds today','Hi Nisha,\n\n24 refund requests have passed our 48-hour promise. Could the team clear these first today?\n\nIf something is blocking them, tell me and I will help remove it.\n\nThanks,\nTara']],
+ mis:[['Meta Ads orders','Meta says 688. ARIA counts 512.','Meta also claims orders that came through email or Google.'],['December revenue','The store says ₹86.3 L. ARIA counts ₹81.6 L.','ARIA takes off refunds and cancelled orders.']],src:['Online store','order paid, less refunds']}
+};
+const SEC={rev:'Revenue and forecast',act:'Actions waiting',ch:'Return by channel',pipe:'Pipeline',biz:'Cash, team and delivery'};
+let S={jv:'f',jc:'',jt:{},ja:{},m:'b2b',p:'m',done:{},draft:{},own:{},who:'founder',freq:'Every weekday',at:'08:00',amt:50,sf:{},st:{},open:{},inc:{founder:['rev','act','ch','pipe','biz'],investor:['rev','ch','biz'],team:['rev','act','pipe']}};
+const V=['today','channels','journey','pipeline','business','report','sources'];
+const d=()=>D[S.m],ch=p=>(p==='m'&&S.own[S.m])||d()[p],ret=c=>c.sp?c.r/c.sp:null,X=v=>v==null?'No spend':(v>=10?v.toFixed(0):v<1?v.toFixed(2):v.toFixed(1))+'×';
+function K(){const o=d(),m=ch('m'),rev=sum(m,'r')+o.repeat,sp=sum(m,'sp');
+ const now=o.deals.filter(x=>x[5]).reduce((t,x)=>t+x[2]*L*x[3]/100,0);
+ const fc=S.m==='b2b'?rev+now:rev/26*31,likely=o.deals.reduce((t,x)=>t+x[2]*L*x[3]/100,0),open=o.deals.reduce((t,x)=>t+x[2]*L,0);
+ const net=o.io.slice(0,3).reduce((t,x)=>t+(x[1]-x[2])*L,0)/3,late=o.del.filter(x=>x[3]).length;
+ return{o,m,rev,sp,fc,gap:fc-o.target,likely,open,net,run:net<0?o.cash/-net:null,late,left:o.acts.filter(a=>!S.done[S.m+a[0]])}}
+const title=k=>`December is heading for ${F(k.fc)}, ${F(Math.abs(k.gap))} ${k.gap<0?'short of':'above'} target`;
+const cashT=k=>k.run?`${k.run.toFixed(0)} months of cash left`:`Cash grew by ${F(k.net)} a month`;
+const rank=()=>[...ch(S.p)].filter(c=>c.sp).sort((a,b)=>ret(b)-ret(a));
+const bars=(a,f,hot)=>{const mx=Math.max(...a.map(x=>x[1]));return a.map((x,i)=>`<div><span><span>${E(x[0])}</span><strong class="${hot(x,i)?'bad':''}">${f(x[1])}</strong></span><div class="bar ${hot(x,i)?'c':''}" style="width:${x[1]/mx*100}%"></div></div>`).join('')};
+
+function chart(){const s=$('chart'),w=s.clientWidth,h=s.clientHeight;if(!w)return;const k=K(),o=k.o,sc=k.rev/(o.days.at(-1)[1]*L),pts=o.days.map(([a,b])=>[a,b*L*sc]);
+ const mx=Math.max(o.target,k.fc)*1.16,x=v=>4+(v-1)/30*(w-12),y=v=>h-26-v/mx*(h-40),p=pts.map(q=>x(q[0])+','+y(q[1])).join(' '),t=(a,b,c,z='')=>`<text x="${a}" y="${b}" fill="#fff" font-size="14" font-weight="600" ${z}>${c}</text>`;
+ const up=k.fc>=o.target,x6=x(26);
+ s.innerHTML=`<line x1="4" x2="${w-8}" y1="${y(0)}" y2="${y(0)}" stroke="#fff" stroke-opacity=".35"/><polygon points="${x(1)},${y(0)} ${p} ${x6},${y(0)}" fill="#fff" fill-opacity=".12"/>
+ <line x1="4" x2="${w-8}" y1="${y(o.target)}" y2="${y(o.target)}" stroke="#fff" stroke-opacity=".7" stroke-dasharray="2 6"/>${t(4,y(o.target)-9,'Target '+F(o.target))}
+ <polyline points="${p}" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/><line x1="${x6}" y1="${y(k.rev)}" x2="${x(31)}" y2="${y(k.fc)}" stroke="#ff9d84" stroke-width="3.5" stroke-dasharray="7 5"/>
+ <circle cx="${x6}" cy="${y(k.rev)}" r="6" fill="#fff"/><circle cx="${x(31)}" cy="${y(k.fc)}" r="6" fill="#ff9d84"/>
+ ${t(x6-8,y(k.rev)+68,'Today '+F(k.rev),'text-anchor="end"')}${t(w-4,up?y(k.fc)-14:Math.min(y(k.fc),y(o.target))-26,'Forecast '+F(k.fc),'text-anchor="end" style="fill:#ffb9a6"')}
+ ${t(4,h-5,'1 Dec','fill-opacity=".8"')}${t(w-4,h-5,'31 Dec','text-anchor="end" fill-opacity=".8"')}`}
+
+function today(k){$('h1').textContent=title(k);
+ $('hp').textContent=S.m==='b2b'?(k.gap<0?'Closing Kestrel Logistics and Auralis Health before month end would put you above it. Both are waiting for a reply from you.':'Kestrel Logistics and Auralis Health are both due to close before month end.'):'The forecast assumes the last five days sell at this month’s daily average. Brass lamp stock is the main risk.';
+ const mr=k.sp?sum(k.m,'r')/k.sp:null,mg=(sum(k.m,'r')-k.sp);
+ $('keys').innerHTML=[['channels','Marketing return',X(mr),`${F(k.sp)} spent this month`],['pipeline',S.m==='b2b'?'Likely from open deals':'Likely from waiting revenue',F(k.likely),`${F(k.open)} open in total`],['business','Cash in bank',F(k.o.cash),cashT(k)],['business','Delivery',k.late+' at risk',`${k.o.del.length-k.late} others on track`]].map(a=>`<a href="#${a[0]}"><span class="mut">${a[1]}</span><span class="big">${a[2]}</span><span class="sm mut">${a[3]}</span></a>`).join('');
+ const n=k.left.length;$('cnt').textContent=n;$('cnt').hidden=!n;$('acth').textContent=n?`${n} ${n>1?'things need':'thing needs'} you today`:'Nothing is waiting for you';
+ $('acts').innerHTML=[...k.o.acts].sort((a,b)=>b[2]-a[2]).map(a=>{const id=S.m+a[0],z=S.done[id];if(z)return`<div class="done"><span>${E(a[1])}: ${z}</span><button data-undo="${id}">Undo</button></div>`;
+ return`<details class="act" data-id="${id}" ${S.open[id]?'open':''}><summary><strong>${E(a[1])}</strong><span class="val">${F(a[2]*L)}</span><span class="mut">${E(a[3])}</span><span class="good sm" style="text-align:right">Open draft</span></summary><div class="in"><div><span class="mut">To:</span> ${E(a[4])}<br><span class="mut">Subject:</span> ${E(a[5])}</div><textarea id="t-${id}" data-draft="${id}" rows="9" aria-label="Email draft">${E(S.draft[id]??a[6])}</textarea><div class="row"><button class="p" data-ok="${id}">Approve email</button><button data-snz="${id}">Snooze to Monday</button></div></div></details>`}).join('')}
+
+function channels(k){const r=rank(),b=r[0],w=r.at(-1),a=ch(S.p),mx=Math.max(S.p==='m'?d().repeat:0,...a.map(c=>Math.max(c.r,c.sp)));
+ $('chh').textContent=!r.length?'Add spend to see returns':ret(w)<1?`You are losing money on ${w.n}`:`${b.n} earns the most per rupee`;
+ $('chp').textContent=r.length?`${w.n} brought back ₹${ret(w).toFixed(2)} for each rupee spent. ${b.n} brought back ₹${ret(b).toFixed(2)}.`:'';
+ $('chs').innerHTML=[...a].sort((x,y)=>y.r-x.r).map(c=>{const v=ret(c);return`<div class="ch"><div><strong>${E(c.n)}</strong><div class="sm mut">${c.l.toLocaleString('en-IN')} leads, ${c.w.toLocaleString('en-IN')} ${c.w===1?k.o.won.replace('deals','deal').replace('orders','order'):k.o.won}</div></div><div class="bs"><div class="bl"><div class="bar" style="width:${c.r/mx*100}%"></div><span>${F(c.r)} earned</span></div><div class="bl"><div class="bar c" style="width:${c.sp/mx*100}%"></div><span>${F(c.sp)} spent</span></div></div><div class="big ${v!=null&&v<1?'bad':''}">${X(v)}</div></div>`}).join('');
+ $('chs').innerHTML+=S.p==='m'?`<div class="ch"><div><strong>Existing customers</strong><div class="sm mut">Repeat business, no channel credit</div></div><div class="bs"><div class="bl"><div class="bar" style="width:${Math.min(100,d().repeat/mx*100)}%;opacity:.5"></div><span>${F(d().repeat)} earned</span></div></div><div></div></div><p style="border-top:1px solid var(--line);padding-top:14px"><strong>${F(sum(a,'r')+d().repeat)} in total</strong>, the same revenue as the Today tab. Sales with no known source would show here as Unknown.</p>`:'';
+ const ns=a.map(c=>c.n),df=ns.includes(d().shift[0])?d().shift:[w?.n??ns[0],b?.n??ns[0]];let f=S.sf[S.m],t=S.st[S.m];if(!ns.includes(f))f=df[0];if(!ns.includes(t))t=df[1];
+ const op=v=>ns.map(n=>`<option ${n===v?'selected':''}>${E(n)}</option>`).join('');$('sf').innerHTML=op(f);$('st').innerHTML=op(t);$('sa').value=S.amt;shift()}
+function shift(){const a=ch(S.p),f=a.find(c=>c.n===$('sf').value),t=a.find(c=>c.n===$('st').value);if(!f||!t)return;const m=f.sp*S.amt/100,g=f===t?0:m*(ret(t)||0)*.5-m*(ret(f)||0);
+ $('sav').textContent=`${F(m)} (${S.amt}% of its spend)`;$('sr').textContent=(g>0?'+':'')+F(g);$('sr').className='big '+(g<0?'bad':'');$('sn').textContent=f===t?'Choose two different channels.':`Estimated change in revenue over ${S.p==='m'?'a month':'90 days'}, for the same total spend.`}
+
+function pipeline(k){$('ph').textContent=`${F(k.likely)} is likely from ${F(k.open)} open`;
+ $('pp').textContent=S.m==='b2b'?'Likely value is each deal’s size multiplied by its chance of closing.':'Likely value is what is waiting, multiplied by how often it usually comes in.';
+ $('dh').innerHTML='<tr>'+k.o.dh.map((x,i)=>`<th class="${i>1&&i<5?'r':''}">${x}</th>`).join('')+'</tr>';
+ $('deals').innerHTML=k.o.deals.map(x=>'<tr>'+[`<strong>${x[0]}</strong>`,x[1],F(x[2]*L),x[3]+'%',`<strong>${F(x[2]*L*x[3]/100)}</strong>`,x[4]].map((c,i)=>`<td data-l="${k.o.dh[i]}" class="${i>1&&i<5?'r':''}">${c}</td>`).join('')+'</tr>').join('');
+ $('fh').textContent=k.o.fh;$('fun').innerHTML=bars(k.o.fun,v=>v.toLocaleString('en-IN'),()=>0);
+ $('stuck').innerHTML=k.o.stuck.map(x=>`<div><strong>${x[0]}</strong><p class="mut">${x[1]}</p></div>`).join('')}
+
+function business(k){const o=k.o,mx=Math.max(...o.io.flatMap(x=>[x[1],x[2]])),t=o.owe.reduce((s,x)=>s+x[1],0),lt=o.owe[1][1]+o.owe[2][1];
+ $('bh').textContent=k.run?`You have ${k.run.toFixed(0)} months of cash at this pace`:`You are adding ${F(k.net)} of cash a month`;
+ $('bp').textContent=`${F(o.cash)} in the bank. ${F(lt*L)} that you are owed is late.`+(k.run?` You spend ${F(-k.net)} a month more than you collect, on average over the last 3 complete months.`:' The monthly figure averages the last 3 complete months, though December so far is negative.');
+ $('io').innerHTML=o.io.map(x=>`<div><strong>${x[0]}</strong><div class="bl"><span>In</span><div class="bar" style="width:${x[1]/mx*100}%"></div><span class="r">${F(x[1]*L)}</span></div><div class="bl"><span>Out</span><div class="bar c" style="width:${x[2]/mx*100}%"></div><span class="r">${F(x[2]*L)}</span></div></div>`).join('');
+ $('oh').textContent=`${o.oh}: ${F(t*L)}`;$('owe').innerHTML=bars(o.owe,v=>F(v*L),(x,i)=>i);
+ $('team').innerHTML=o.team.map(x=>`<div><span><span>${x[0]}</span><strong class="${x[1]>90?'bad':''}">${x[1]}%</strong></span><div class="bar ${x[1]>90?'c':''}" style="width:${x[1]}%;height:14px"></div></div>`).join('');
+ $('del').innerHTML=o.del.map(x=>`<div class="li"><strong>${E(x[0])}</strong><span class="${x[3]?'bad':'good'}">${x[1]}</span><span class="sm mut">${x[2]}</span></div>`).join('')}
+
+const parts=k=>{const r=[...k.m].sort((a,b)=>(ret(b)??-1)-(ret(a)??-1)),out=[];
+ const A={rev:()=>['Revenue',[['Booked so far',F(k.rev)],['Month-end forecast',F(k.fc)],['Target',F(k.o.target)]]],
+ act:()=>['Waiting for a decision',k.left.length?[...k.left].sort((a,b)=>b[2]-a[2]).slice(0,3).map(a=>[a[1],F(a[2]*L)]):[['Nothing is waiting','']]],
+ ch:()=>['Return for each rupee spent',r.map(c=>[c.n,X(ret(c))])],
+ pipe:()=>['Pipeline',[['Open in total',F(k.open)],['Likely to come in',F(k.likely)]]],
+ biz:()=>['Business health',[['Cash in bank',F(k.o.cash)],['Trend',cashT(k)],['Busiest team',`${k.o.team[0][0]}, ${k.o.team[0][1]}%`],...k.o.del.filter(x=>x[3]).map(x=>[x[0],x[1]])]]};
+ for(const i in SEC)if(S.inc[S.who].includes(i))out.push(A[i]());return out};
+const subj=k=>S.inc[S.who].includes('rev')?title(k):`${k.o.co}: your update for 26 December`;
+function report(k){$('who').value=S.who;$('freq').value=S.freq;$('at').value=S.at;
+ $('inc').innerHTML=Object.entries(SEC).map(([i,n])=>`<label class="ck"><input type="checkbox" id="i-${i}" data-inc="${i}" ${S.inc[S.who].includes(i)?'checked':''}>${n}</label>`).join('');mail(k)}
+function mail(k){const p=parts(k);$('mail').innerHTML=`<div class="mh"><strong>${E(subj(k))}</strong>From ARIA for ${k.o.co}. ${S.freq} at ${E(S.at)}</div><div class="mb"><h2>${E(subj(k))}</h2>${p.length?p.map(([h,r])=>`<div><h3>${h}</h3>${r.map(x=>`<div class="ln"><span>${E(x[0])}</span><strong style="text-align:right">${E(x[1])}</strong></div>`).join('')}</div>`).join(''):'<p>Choose at least one section to send.</p>'}<p style="font-size:14px;color:#5f5953">Figures as of 26 December 2026. Definitions are on the Sources page of your dashboard.</p></div>`}
+
+function sources(k){const o=k.o;$('wl').textContent=k.o.won;$('src').innerHTML=[['Revenue',`${S.m==='b2b'?'Deals marked won, counted on the date they were won':'Paid orders, less refunds and cancellations'}`,o.src[0]+' and accounts','Every hour'],['Lead','One person, counted once across every channel','Forms, ads and '+(S.m==='b2b'?'CRM':'store'),'Every hour'],['Marketing return','Revenue from a channel divided by what was spent on it','Ad accounts and '+o.src[0].toLowerCase().replace('crm','CRM'),'Every hour'],['Forecast',S.m==='b2b'?'Booked revenue, plus the likely value of deals due this month':'Revenue so far, continued at this month’s daily average',o.src[0],'Every hour'],['Cash','Total of all company bank accounts','Bank feed and accounts','Every morning'],['Team workload','Booked hours divided by available hours','Project tool','Every morning']].map(r=>'<tr>'+r.map((c,i)=>`<td data-l="${['Number','Meaning','From','Updated'][i]}">${i?c:`<strong>${c}</strong>`}</td>`).join('')+'</tr>').join('');
+ $('mis').innerHTML=o.mis.map(x=>`<div style="padding:14px 0;border-bottom:1px solid var(--line)"><strong>${x[0]}: ${x[1]}</strong><p class="mut">${x[2]}</p></div>`).join('')}
+
+const JC={email:['Email','email'],li:['LinkedIn','li-in'],sdr:['SDR call','sdr'],wa:['WhatsApp','wa']};
+const JS=[['First contact','Get noticed and start a conversation','Did they reply?','SDR qualifies them within one hour','Move to Education'],
+['Education','Show the problem and the proof','Opened or clicked twice?','SDR calls, then skip to Conversion','Move to Nurture'],
+['Nurture','Stay useful until the timing is right','Do they want to meet?','Move to Conversion','Move to Revival'],
+['Conversion','Meeting, proposal and decision','Have they signed?','Hand over to onboarding','Move to Revival'],
+['Revival','Try once more, then let go','Interested again?','Go back to Conversion','Stop. Try again in 6 months']];
+// stage, day, channel, title, sent, replies, message
+const JT=[
+[0,0,'li','Connection request',620,41,'Hi {{first_name}}, I work with operations leaders at companies like {{company}}. I would like to connect.'],
+[0,1,'email','Introduction',604,24,'Hi {{first_name}}, I saw that {{company}} is {{signal}}. Teams at that point often lose hours to manual tracking. Is that true for you?'],
+[0,3,'sdr','First call',410,37,'Mention the signal. Ask how they handle it today and who owns it. Aim for one clear problem, not a pitch.'],
+[0,4,'li','Thank you note',286,19,'Thanks for connecting, {{first_name}}. What is the one process you would fix first this quarter?'],
+[1,6,'email','Short case study',498,17,'A team your size cut its reporting time from two days to one hour. Here is the one-page story.'],
+[1,8,'li','Comment on their post',240,14,'Leave a specific, helpful comment on their latest post. No link and no pitch.'],
+[1,10,'email','Cost of waiting',471,11,'Here is a simple way to work out what manual tracking costs {{company}} each month.'],
+[1,12,'sdr','Follow-up call',322,26,'Ask if the case study matched their situation. Offer a 15-minute walkthrough.'],
+[1,14,'wa','Send the one-page guide',96,19,'Hi {{first_name}}, here is the guide you asked for. Tell me if you would like the version for {{industry}}.'],
+[1,17,'email','Three common questions',438,9,'The three questions we hear most are about setup time, data security and cost. Short answers inside.'],
+[2,20,'li','Share a useful article',228,8,'This made me think of your point about {{topic}}. The second section is the useful part.'],
+[2,24,'email','Customer result',402,10,'{{similar_company}} saw results in its first six weeks. Here is what changed, and what did not.'],
+[2,28,'sdr','Check the timing',254,18,'Ask what would need to change for this to become a priority. Note the date they give you.'],
+[2,32,'email','Answer their main concern',377,9,'You mentioned {{concern}}. Here is how two other teams handled it.'],
+[2,36,'li','Voice note',198,13,'A 30-second voice note: one idea for {{company}}, and no request.'],
+[2,40,'wa','Quick check-in',84,14,'Hi {{first_name}}, is {{priority}} still planned for this quarter? Happy to wait if not.'],
+[2,44,'email','Invite to a live session',351,8,'We are showing how {{industry}} teams set this up. It takes 30 minutes, with time for questions.'],
+[2,48,'sdr','Reach a second contact',176,12,'Call another person in the same team. Mention the first conversation openly.'],
+[3,50,'email','Book a meeting',142,28,'Would Tuesday or Thursday suit you for a 30-minute call? I will bring numbers for {{company}}.'],
+[3,51,'wa','Meeting reminder',61,31,'Hi {{first_name}}, looking forward to our call tomorrow at {{time}}. Is there anything you want me to cover?'],
+[3,53,'email','Meeting summary',74,22,'Here is what we agreed, what I will do, and what I need from you.'],
+[3,56,'email','Send the proposal',58,17,'Your proposal is attached. The first page has the price, the start date and the result we are aiming for.'],
+[3,58,'sdr','Walk through the proposal',52,24,'Go through page one together. Ask who else needs to agree, and what could stop it.'],
+[3,61,'li','Connect with the decision maker',39,9,'Hi {{first_name}}, I am working with {{champion}} on this. I am glad to answer anything directly.'],
+[3,64,'email','Founder’s note',44,12,'A short personal note from the founder: why we want to work with {{company}}.'],
+[3,67,'wa','Final question',33,13,'Hi {{first_name}}, is anything still open before you decide? I can call today if that is easier.'],
+[4,72,'email','What has changed',264,9,'Since we last spoke, we added {{new_feature}}. You asked about this in {{month}}.'],
+[4,76,'li','React to company news',151,8,'Congratulate them on real news. Do not mention the product.'],
+[4,80,'sdr','Last call',118,9,'Ask directly: is this closed, or only later? Thank them either way.'],
+[4,84,'wa','Would later be better?',40,7,'Hi {{first_name}}, should I check back next quarter, or leave it here?'],
+[4,87,'email','Smaller first step',208,6,'If the full plan is too much now, we can start with one team for one month.'],
+[4,90,'email','Goodbye',196,11,'I will stop here so I do not crowd your inbox. Reply any time and I will pick it up.']];
+// account, contact, stage, step number, next action due, deal value in lakh (0 = no deal yet)
+const JA=[['Orrin Freight','Devika Rao',0,3,'Today',0],['Lantern Foods','Vivek S.',0,2,'Mon 28 Dec',0],['Cobalt Print','Meera J.',0,4,'Tue 29 Dec',0],
+['Hollis Pharma','Arvind K.',1,8,'Mon 28 Dec',0],['Redwell Motors','Farah A.',1,9,'Tue 29 Dec',0],['Pinegate Schools','Joel D.',1,10,'Thu 31 Dec',0],
+['Quillstone Legal','Ritu B.',2,13,'Mon 28 Dec',5.5],['Brightloom Textiles','Sanjay P.',2,16,'Wed 30 Dec',12],
+['Kestrel Logistics','Anika T.',3,26,'Today',8],['Auralis Health','Dr. Mehul',3,23,'Today',6],['Tarn Energy','Grace L.',3,24,'Mon 28 Dec',11],['Fennel Foods','Imtiaz H.',3,22,'Tue 29 Dec',9.5],
+['Osprey Tools','Karan M.',4,29,'Wed 30 Dec',0],['Maple & Rye','Tina G.',4,31,'Sat 2 Jan',0]];
+const jt=i=>({...{ch:JT[i][2],msg:JT[i][6],off:false},...S.jt[i]}),ja=i=>S.ja[i]??JA[i][2],tag=c=>`<span class="dot ${JC[c][1]}"></span>${JC[c][0]}`;
+let jo=null;
+function journey(){const g={};for(const c in JC)g[c]={n:0,s:0,r:0};JT.forEach((x,i)=>{const c=jt(i).ch;g[c].n+=!jt(i).off;g[x[2]].s+=x[4];g[x[2]].r+=x[5]});
+ const best=Object.keys(g).sort((a,b)=>g[b].r/g[b].s-g[a].r/g[a].s)[0],on=JT.filter((x,i)=>!jt(i).off).length,due=JA.filter(a=>a[4]==='Today').length,f=S.jv==='f';
+ $('jvf').setAttribute('aria-pressed',f);$('jvp').setAttribute('aria-pressed',!f);$('jstop').hidden=!f;
+ $('jh').textContent=f?`${on} steps, four channels, one journey`:`${JA.length} accounts in the journey, ${due} need a step today`;
+ $('jp').textContent=f?'Email, LinkedIn, SDR calls and WhatsApp work as one sequence. Select any step to read or edit it.':'Drag an account to another stage, or use its menu. Values are open deals only, and match the Pipeline tab.';
+ $('jc').innerHTML=`<button data-jc="" aria-pressed="${!S.jc}">All channels</button>`+Object.keys(JC).map(c=>`<button data-jc="${c}" aria-pressed="${S.jc===c}">${tag(c)}${f?` (${g[c].n})`:''}</button>`).join('');
+ $('jb').innerHTML=JS.map((s,si)=>{if(f)return`<div class="col"><header><h3>${s[0]}</h3><p>${s[1]}</p></header>`+JT.map((x,i)=>{if(x[0]!==si)return'';const t=jt(i);return`<button class="node ${S.jc&&S.jc!==t.ch?'dim':''} ${t.off?'off':''}" data-js="${i}"><span class="k">${tag(t.ch)}<span>Day ${x[1]}</span></span><strong>${i+1}. ${x[3]}</strong><span class="rp">${t.off?'Turned off':`${x[5]} replies from ${x[4]}`}</span></button>`}).join('')+`<div class="dec">${s[2]}</div><div class="out"><div class="y"><strong>Yes:</strong> ${s[3]}</div><div><strong>No:</strong> ${s[4]}</div></div></div>`;
+  const a=JA.map((x,i)=>[x,i]).filter(([x,i])=>ja(i)===si),v=a.reduce((t,[x])=>t+x[5]*L,0);
+  return`<div class="col kan" data-st="${si}"><header><h3>${s[0]}</h3><p>${a.length} ${a.length===1?'account':'accounts'}${v?', '+F(v):''}</p></header>`+a.map(([x,i])=>{const c=jt(x[3]-1).ch;return`<div class="acc ${S.jc&&S.jc!==c?'dim':''}" draggable="true" data-ac="${i}"><strong>${E(x[0])}</strong><span class="mut">${E(x[1]).replace(/\.$/,"")}. ${x[5]?F(x[5]*L)+' deal':'No deal yet'}</span>${ja(i)===x[2]?`<span style="display:flex;gap:7px;align-items:center">${tag(c)}</span><span>Step ${x[3]}: ${JT[x[3]-1][3]}</span><span class="${x[4]==='Today'?'bad':'mut'}">Due ${x[4].replace('Today','today')}</span>`:'<span class="good">Moved. ARIA will pick the next step.</span>'}<select id="ac${i}" data-mv="${i}" aria-label="Stage for ${E(x[0])}">${JS.map((q,n)=>`<option value="${n}" ${n===si?'selected':''}>${q[0]}</option>`).join('')}</select></div>`}).join('')+'</div>'}).join('');
+ const mx=Math.max(...Object.values(g).map(x=>x.r/x.s));
+ $('jr').innerHTML=Object.entries(g).sort((a,b)=>b[1].r/b[1].s-a[1].r/a[1].s).map(([c,x])=>`<div class="bl"><strong>${JC[c][0]}</strong><div class="bar" style="width:${x.r/x.s/mx*100}%"></div><span>${(x.r/x.s*100).toFixed(1)}% of ${x.s.toLocaleString('en-IN')}</span></div>`).join('')+`<p class="sm mut">${best==='wa'?'WhatsApp looks strongest partly because it only goes to people who already agreed to it.':''}</p>`}
+function step(i){jo=i;const x=JT[i],t=jt(i),s=JS[x[0]];$('jdk').textContent=`Step ${i+1} of 32, day ${x[1]}, ${s[0]}`;$('jdt').textContent=x[3];$('jdc').innerHTML=Object.keys(JC).map(c=>`<option value="${c}" ${c===t.ch?'selected':''}>${JC[c][0]}</option>`).join('');$('jdm').value=t.msg;$('jdo').textContent=t.off?'Turn step on':'Turn step off';who();if(!$('jd').open)$('jd').showModal()}
+function who(){$('jdr').innerHTML={email:'<strong>Who does it:</strong> ARIA drafts it. It sends after you approve.',li:'<strong>Who does it:</strong> ARIA drafts it. A person sends it from their own LinkedIn account.',sdr:'<strong>Who does it:</strong> your SDR calls, using these notes, and records the result.',wa:'<strong>Who does it:</strong> ARIA drafts it. It sends after you approve, and only to people who agreed to WhatsApp.'}[$('jdc').value]+'<br><strong>If they reply:</strong> the sequence pauses and the SDR is told.<br><strong>If they don’t:</strong> '+(jo<31&&JT[jo+1][0]===JT[jo][0]?`step ${jo+2} runs on day ${JT[jo+1][1]}.`:'the decision at the end of this stage applies.')}
+document.addEventListener('dragstart',e=>{const a=e.target.closest?.('.acc');if(a)e.dataTransfer.setData('text/plain',a.dataset.ac)});
+document.addEventListener('dragover',e=>{const k=e.target.closest?.('.kan');document.querySelectorAll('.over').forEach(x=>x!==k&&x.classList.remove('over'));if(k){e.preventDefault();k.classList.add('over')}});
+document.addEventListener('drop',e=>{const k=e.target.closest?.('.kan'),i=e.dataTransfer.getData('text/plain');if(k&&JA[i]){e.preventDefault();S.ja[i]=+k.dataset.st;journey()}});
+
+function all(){const k=K();$('co').textContent=k.o.co;for(const m of['b2b','b2c'])$('m'+m).setAttribute('aria-pressed',S.m===m);$('pm').setAttribute('aria-pressed',S.p==='m');$('pq').setAttribute('aria-pressed',S.p==='q');
+ today(k);channels(k);pipeline(k);business(k);report(k);sources(k);journey();$('nj').hidden=S.m!=='b2b';view()}
+function view(top){const h=location.hash.slice(1),v=V.includes(h)&&(h!=='journey'||S.m==='b2b')?h:'today';V.forEach(i=>$(i).hidden=i!==v);document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});if(top)scrollTo(0,0);chart()}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=b.dataset;
+ if(q.mode){S.m=q.mode;all()}else if(q.per){S.p=q.per;all()}
+ else if(q.jv){S.jv=q.jv;journey()}else if(q.jc!==undefined){S.jc=q.jc;journey()}else if(q.js){step(+q.js)}
+ else if(b.id==='jds'){S.jt[jo]={...S.jt[jo],ch:$('jdc').value,msg:$('jdm').value};$('jd').close();journey()}else if(b.id==='jdo'){S.jt[jo]={...S.jt[jo],off:!jt(jo).off};$('jd').close();journey()}else if(b.id==='jdx')$('jd').close()
+
+ else if(q.ok){S.done[q.ok]='approved. In the live version, this sends the email.';all()}else if(q.snz){S.done[q.snz]='snoozed to Monday 28 December.';all()}else if(q.undo){delete S.done[q.undo];all()}
+ else if(b.id==='copy'){const k=K(),x=subj(k)+'\n\n'+parts(k).map(([h,r])=>h+'\n'+r.map(y=>'- '+y[0]+(y[1]?': '+y[1]:'')).join('\n')).join('\n\n')+'\n\nFigures as of 26 December 2026.';(navigator.clipboard?navigator.clipboard.writeText(x):Promise.reject()).then(()=>$('cst').textContent='Copied. Paste it into any email.',()=>$('cst').textContent='Your browser blocked copying. Select the email text and copy it.')}
+ else if(b.id==='use'){const rows=$('own').value.split('\n').filter(x=>x.trim()).map(x=>x.split(',').map(y=>y.trim())),ok=rows.length&&rows.every(r=>r.length===5&&r[0]&&r.slice(1).every(v=>v!==''&&+v>=0&&isFinite(v)));
+  if(!ok)$('ost').textContent='Each line needs a name and four plain numbers, separated by commas.';else{S.own[S.m]=rows.map(r=>({n:r[0],sp:+r[1],l:+r[2],w:+r[3],r:+r[4]}));S.p='m';all();$('ost').textContent='Done. Channels, revenue and the email now use your figures.'}}
+ else if(b.id==='rst'){delete S.own[S.m];all();$('ost').textContent='Sample figures are back.'}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.draft)S.draft[t.dataset.draft]=t.value;else if(t.id==='sa'){S.amt=+t.value;shift()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.mv){S.ja[t.dataset.mv]=+t.value;journey()}else if(t.id==='jdc')who();else if(t.id==='sf'){S.sf[S.m]=t.value;shift()}else if(t.id==='st'){S.st[S.m]=t.value;shift()}else if(t.id==='who'){S.who=t.value;report(K())}else if(t.id==='freq'||t.id==='at'){S[t.id]=t.value;mail(K())}else if(t.dataset.inc){const a=S.inc[S.who],i=t.dataset.inc;S.inc[S.who]=t.checked?[...a,i]:a.filter(x=>x!==i);mail(K())}});
+document.addEventListener('toggle',e=>{if(e.target.dataset?.id)S.open[e.target.dataset.id]=e.target.open},true);
+addEventListener('hashchange',()=>view(true));
+const start=x=>{if(x?.m)S={...S,...x};all();view();const ro=new ResizeObserver(chart);ro.observe($('chart'))};
+window.claude?.hot?.snapshot(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>

@@ -1360,3 +1360,11 @@ panel with Google Ads / Apollo / Serper / Website Pixel cards.
 - Tests: tests/test_founder_1a1.py (31), tests/test_founder_api_e2e.py (19, live URL)
 - Known: app top bar (theme toggle, notifications) overflows at 375px — existing AppLayout, not changed
 - Next: wait for "approve 1A-2" (journey engine fixes + Journey tab)
+
+## 2026-12-28 — 1A-1 gaps from ARIA founder dashboard.html mockup
+- B2C sample (Marigold Home) + B2B (Northpeak) with 2 prior months; demo reseed wipes only ten_demo source=demo rows
+- Deals/leads/spend carry segment (b2b/b2c); hybrid B2B/B2C views filter by it; targets revenue_b2b / revenue_b2c
+- B2C pipeline = waiting revenue (deals segment=b2c) + funnel from source_totals added_to_cart/started_checkout
+- calc.stuck_insights / b2c_insights; POST /api/founder/channels/whatif (not saved); cost per customer; losing-channel decision
+- Sources disagreements computed per segment (fixes combined-view comparison bug)
+- Still later phases: Journey (1A-2), Email report (2), Business (3); B2C decisions needing store/inventory/refund data (3)
