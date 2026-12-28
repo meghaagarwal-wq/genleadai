@@ -18,7 +18,7 @@ TYPES = {
         "date": (True, "date", ["day", "date"]), "channel": (True, "channel", ["channel", "platform", "source"]),
         "campaign": (False, "text", ["campaign", "campaign name"]), "spend": (True, "money", ["spend", "cost", "amount"]),
         "currency": (False, "currency", ["currency"]), "clicks": (False, "int", ["clicks"]),
-        "conversions": (False, "int", ["conversions", "results", "leads"])}),
+        "conversions": (False, "int", ["conversions", "results", "leads"]), "segment": (False, "text", ["segment"])}),
     "channel_costs": ("fd_channel_costs", {
         "date": (True, "date", ["date", "month"]), "channel": (True, "channel", ["channel"]),
         "amount": (True, "money", ["amount", "cost", "spend"]), "currency": (False, "currency", ["currency"]),
@@ -33,7 +33,8 @@ TYPES = {
         "contact_email": (False, "text", ["email", "contact email"]), "contact_phone": (False, "text", ["phone", "contact phone"]),
         "channel": (False, "channel", ["channel", "source", "lead source"]),
         "deal_type": (False, "text", ["type", "deal type"]), "signed_agreement": (False, "bool", ["signed", "signed agreement"]),
-        "next_step": (False, "text", ["next step"])}),
+        "next_step": (False, "text", ["next step"]), "contact_name": (False, "text", ["contact", "contact name"]),
+        "segment": (False, "text", ["segment"])}),
     "stage_history": ("fd_deal_stage_history", {
         "deal_id": (True, "text", ["deal id", "deal"]), "old_stage": (False, "text", ["old stage", "from"]),
         "new_stage": (True, "text", ["new stage", "to", "stage"]), "changed_at": (True, "date", ["changed at", "date"])}),
@@ -45,7 +46,8 @@ TYPES = {
         "id": (False, "text", ["id", "lead id"]), "email": (False, "text", ["email"]), "phone": (False, "text", ["phone", "mobile"]),
         "name": (False, "text", ["name", "full name"]), "company": (False, "text", ["company"]),
         "created": (True, "date", ["created", "created at", "date"]), "channel": (False, "channel", ["channel", "source"]),
-        "utm_medium": (False, "text", ["utm_medium", "medium"]), "qualified": (False, "bool", ["qualified"])}),
+        "utm_medium": (False, "text", ["utm_medium", "medium"]), "qualified": (False, "bool", ["qualified"]),
+        "disqualify_reason": (False, "text", ["disqualify reason", "not qualified because"])}),
     "orders": ("fd_transactions", {
         "id": (True, "text", ["id", "order id"]), "kind": (False, "text", ["kind", "type"]),
         "status": (True, "text", ["status", "payment status"]), "amount": (True, "money", ["amount", "total"]),
@@ -61,7 +63,8 @@ TYPES = {
     "source_totals": ("fd_source_totals", {
         "metric": (True, "text", ["metric"]), "source": (True, "text", ["source", "tool"]),
         "period": (True, "month", ["period", "month"]), "amount": (False, "money", ["amount", "total"]),
-        "count": (False, "int", ["count"]), "reason": (False, "text", ["reason", "note"])}),
+        "count": (False, "int", ["count"]), "reason": (False, "text", ["reason", "note"]),
+        "segment": (False, "text", ["segment"])}),
 }
 DATE_FORMATS = {"YYYY-MM-DD": "%Y-%m-%d", "DD/MM/YYYY": "%d/%m/%Y", "MM/DD/YYYY": "%m/%d/%Y", "DD-MM-YYYY": "%d-%m-%Y"}
 WON = {"won", "closed won", "closedwon"}
@@ -133,7 +136,7 @@ def to_record(kind: str, row: dict, currency: str) -> dict:
         ch = calc.founder_channel(row["channel"], "cpc")
         return {"source": src, "date": row["date"], "channel": ch, "campaign": f"{ch}|{row.get('campaign') or '-'}",
                 "spend_minor": row["spend"], "currency": cur, "clicks": row.get("clicks"),
-                "platform_conversions": row.get("conversions"), "source_id": _sid(row["date"], ch, row.get("campaign"))}
+                "platform_conversions": row.get("conversions"), "segment": (row.get("segment") or "b2b").lower(), "source_id": _sid(row["date"], ch, row.get("campaign"))}
     if kind == "channel_costs":
         ch = calc.founder_channel(row["channel"])
         return {"source": src, "source_id": _sid(row["date"], ch, row.get("note")), "date": row["date"], "channel": ch,
@@ -152,7 +155,8 @@ def to_record(kind: str, row: dict, currency: str) -> dict:
                 "lead_email": row.get("contact_email"), "lead_phone": row.get("contact_phone"),
                 "channel": calc.founder_channel(row["channel"]) if row.get("channel") else None,
                 "deal_type": (row.get("deal_type") or "new").lower(), "signed_agreement": row.get("signed_agreement"),
-                "next_step": row.get("next_step")}
+                "next_step": row.get("next_step"), "contact_name": row.get("contact_name"),
+                "segment": "b2c" if (row.get("segment") or "").lower() == "b2c" else "b2b"}
     if kind == "stage_history":
         return {"source": src, "deal_id": row["deal_id"], "old_stage": row.get("old_stage"),
                 "new_stage": row["new_stage"].lower(), "changed_date": row["changed_at"], "changed_at": row["changed_at"]}
@@ -166,7 +170,7 @@ def to_record(kind: str, row: dict, currency: str) -> dict:
         return {"source": src, "source_id": row.get("id") or _sid(row.get("email"), row.get("phone"), row["created"]),
                 "email": row.get("email"), "phone": row.get("phone"), "name": row.get("name"), "company": row.get("company"),
                 "created_date": row["created"], "channel": calc.founder_channel(row.get("channel"), row.get("utm_medium")),
-                "qualified": row.get("qualified")}
+                "qualified": row.get("qualified"), "disqualify_reason": row.get("disqualify_reason")}
     if kind == "orders":
         k = (row.get("kind") or "order").lower()
         if k not in ("order", "refund"):
@@ -186,7 +190,8 @@ def to_record(kind: str, row: dict, currency: str) -> dict:
         if row.get("amount") is None and row.get("count") is None:
             raise ValueError("needs an amount or a count")
         return {"source": row["source"], "metric": row["metric"].lower(), "period": row["period"],
-                "amount_minor": row.get("amount"), "count": row.get("count"), "reason": row.get("reason")}
+                "amount_minor": row.get("amount"), "count": row.get("count"), "reason": row.get("reason"),
+                "segment": (row.get("segment") or "").lower() or None}
     raise ValueError(kind)
 
 

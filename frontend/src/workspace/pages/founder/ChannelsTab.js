@@ -8,7 +8,7 @@ function ChannelTable({ rows, period, openRecords }) {
     <div className="overflow-x-auto">
       <table className="w-full text-sm" data-testid={`channels-table-${period}`}>
         <thead><tr style={{ color: V.muted }}>
-          {['Channel', 'Spend', 'Revenue', 'Leads', 'Customers', 'Return'].map((h) => <th key={h} className="py-2 pr-4 text-left font-medium">{h}</th>)}
+          {['Channel', 'Spend', 'Revenue', 'Leads', 'Customers', 'Cost per customer', 'Return'].map((h) => <th key={h} className="py-2 pr-4 text-left font-medium">{h}</th>)}
         </tr></thead>
         <tbody>{rows.map((c) => {
           const losing = c.return != null && c.return < 1;
@@ -19,6 +19,7 @@ function ChannelTable({ rows, period, openRecords }) {
               <td className="py-3 pr-4"><NumberButton display={c.revenue.display} testid={`channel-${c.channel}-revenue`} onOpen={() => open(c, 'revenue')} /></td>
               <td className="py-3 pr-4"><NumberButton display={String(c.leads)} testid={`channel-${c.channel}-leads`} onOpen={() => open(c, 'leads')} /></td>
               <td className="py-3 pr-4">{c.customers}</td>
+              <td className="py-3 pr-4">{c.cost_per_customer?.display || '—'}</td>
               <td className="py-3 pr-4 font-semibold" style={{ color: losing ? V.coral : V.ink }} data-testid={`channel-${c.channel}-return`}>
                 {c.return_display ? <>{losing && <span aria-hidden>▼ </span>}{c.return_display}{losing && <span className="sr-only"> (earns less than it costs)</span>}</> : '—'}
               </td>
@@ -68,12 +69,13 @@ function BudgetSlider({ rows, view, assumption }) {
 export default function ChannelsTab({ view, openRecords }) {
   const { loading, data, error, reload } = useFounder('channels', view);
   const [period, setPeriod] = useState('month');
+  const [whatIf, setWhatIf] = useState(null);
   if (loading) return <Loading testid="channels-loading" />;
   if (error) return <ErrorBox error={error} onRetry={reload} testid="channels-error" />;
   const rows = period === 'month' ? data.month : data.last_90;
   return (
     <div data-testid="channels-tab">
-      <Title testid="channels-title" sub={`Return for each ${data.revenue.currency} spent: ${data.marketing_return.display || '—'} across paid channels this month.`}>{data.title}</Title>
+      <Title testid="channels-title" sub={`Return for each ${data.revenue.currency} spent: ${data.marketing_return.display || '—'} across paid channels this month.`}>{whatIf ? whatIf.title : data.title}</Title>
       <Card>
         <div className="mb-3 flex gap-2" role="tablist">
           {[['month', 'This month'], ['90d', 'Last 90 days']].map(([k, l]) => (
@@ -81,12 +83,41 @@ export default function ChannelsTab({ view, openRecords }) {
               className="rounded-full px-3 py-1 text-sm" style={{ border: `1px solid ${period === k ? V.primary : V.line}`, color: period === k ? V.primary : V.muted }}>{l}</button>
           ))}
         </div>
-        <ChannelTable rows={rows} period={period} openRecords={openRecords} />
+        <ChannelTable rows={whatIf?.rows || rows} period={period} openRecords={whatIf ? () => {} : openRecords} />
+        {(whatIf ? whatIf.sentence : period === 'month' ? data.sentence : data.sentence_90) && <p className="mt-3 text-sm" data-testid="channels-sentence">{whatIf ? whatIf.sentence : period === 'month' ? data.sentence : data.sentence_90}</p>}
+        {!whatIf && period === 'month' && <p className="mt-1 text-sm" data-testid="channels-total"><strong>{data.total.display} in total</strong>, the same revenue as the Today tab.</p>}
         <p data-testid="channels-adds-up" className="mt-3 text-xs" style={{ color: V.muted }}>
           {data.adds_up ? '✓ Channels, existing customers and Unknown add up to total revenue.' : '⚠ Channel revenue does not add up to the total.'}</p>
         <StatusNote m={data.marketing_return} testid="channels-return-status" />
       </Card>
-      <BudgetSlider rows={data.month} view={view} assumption={data.assumption} />
+      {!whatIf && <BudgetSlider rows={data.month} view={view} assumption={data.assumption} />}
+      <WhatIf onResult={setWhatIf} active={!!whatIf} />
     </div>
+  );
+}
+
+function WhatIf({ onResult, active }) {
+  const [text, setText] = useState('');
+  const [errors, setErrors] = useState([]);
+  const run = async () => {
+    try {
+      const r = await api.post('/api/founder/channels/whatif', { text });
+      setErrors(r.data.errors);
+      onResult(r.data.rows.length ? r.data : null);
+    } catch (e) { setErrors([{ line: '-', error: e.response?.data?.detail || 'Could not read that' }]); }
+  };
+  return (
+    <Card testid="whatif" className="mt-6">
+      <h2 className="text-lg" style={{ fontFamily: V.display }}>Try it with your own channel figures <span className="ml-2 rounded-full px-2 py-0.5 text-xs" style={{ border: `1px solid ${V.line}`, color: V.muted }}>What-if, not saved</span></h2>
+      <p className="text-sm" style={{ color: V.muted }}>One channel per line: name, spend, leads, customers, revenue. It replaces this month's channels on this page until you clear it.</p>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} data-testid="whatif-input" aria-label="Channel figures"
+        placeholder={'LinkedIn outreach, 110000, 42, 3, 1260000\nMeta Ads, 180000, 74, 1, 120000'}
+        className="mt-3 w-full rounded-lg px-3 py-2 text-sm" style={{ background: V.bg, border: `1px solid ${V.line}`, color: V.ink }} />
+      {errors.length > 0 && <ul className="text-xs" style={{ color: V.coral }} data-testid="whatif-errors">{errors.map((e) => <li key={e.line}>Line {e.line}: {e.error}</li>)}</ul>}
+      <div className="mt-2 flex gap-2">
+        <button type="button" onClick={run} disabled={!text.trim()} data-testid="whatif-run" className="rounded-full px-4 py-1.5 text-sm font-medium disabled:opacity-50" style={{ background: V.primary, color: 'var(--theme-bg)' }}>Show my figures</button>
+        {active && <button type="button" onClick={() => { onResult(null); setText(''); setErrors([]); }} data-testid="whatif-clear" className="rounded-full px-4 py-1.5 text-sm" style={{ border: `1px solid ${V.line}` }}>Back to real figures</button>}
+      </div>
+    </Card>
   );
 }

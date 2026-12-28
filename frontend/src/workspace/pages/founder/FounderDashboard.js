@@ -53,6 +53,7 @@ export default function FounderDashboard() {
               className="rounded-full px-4 py-1.5 text-sm transition-colors"
               style={({ isActive }) => ({ background: isActive ? V.primary : 'transparent', color: isActive ? 'var(--theme-bg)' : V.muted, border: `1px solid ${isActive ? V.primary : V.line}` })}>
               {LABELS[t]}
+              {t === 'today' && ctx.decisions_count > 0 && <span data-testid="founder-today-badge" className="ml-2 rounded-full px-1.5 text-xs font-semibold" style={{ background: V.coral, color: '#fff' }} aria-label={`${ctx.decisions_count} decisions waiting`}>{ctx.decisions_count}</span>}
             </NavLink>))}
         </nav>
         <div className="flex items-center gap-3">

@@ -18,7 +18,7 @@ from services.connectors import csv_import
 from services.metrics import calc, definitions, tz as tzlib
 from services.metrics import repository as repo
 from services.metrics import service as svc
-from services.metrics.money import fmt, money
+from services.metrics.money import fmt, money, ratio_display
 from services.metrics.narrate import explain
 
 router = APIRouter(prefix="/api/founder", tags=["founder"])
@@ -40,7 +40,8 @@ def context(tenant: dict = Depends(VIEW)):
         from services.metrics import demo_seed
         demo_seed.seed(ctx.today)  # sample data follows the calendar; demo workspace only
     role = tenant.get("_member_role", "member")
-    return {"role": role, "mode": ctx.mode, "view": ctx.view, "currency": ctx.currency, "is_demo": ctx.is_demo,
+    count = len(_decisions(ctx, svc.compute(ctx))) if ctx.settings["enabled"] else 0
+    return {"role": role, "decisions_count": count, "mode": ctx.mode, "view": ctx.view, "currency": ctx.currency, "is_demo": ctx.is_demo,
             "settings": ctx.settings, "today": ctx.today.isoformat(),
             "tabs": ["today", "channels", "pipeline"] + (["sources"] if role in ("owner", "admin") else []),
             "can_edit": role in ("owner", "admin"), "can_export_all": role == "owner"}
@@ -97,6 +98,10 @@ def _headline(ctx, res) -> dict:
         if names:
             joined = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
             sub = f"Closing {joined} before month end would put you above it."
+            waiting = {d["key"] for d in _decisions(ctx, res) if "waiting for your reply" in d["title"]}
+            if closers and all(f"deal:{d['source_id']}" in waiting for d in closers):
+                sub += " Both are waiting for a reply from you." if len(closers) == 2 else \
+                    " They are waiting for a reply from you." if len(closers) > 2 else " It is waiting for a reply from you."
         else:
             sub = "Open deals due this month would not close the gap even at full value."
         return {"title": title, "sub": sub, "gap_closers": [d["source_id"] for d in closers]}
@@ -119,16 +124,15 @@ def _chart(ctx, res) -> list:
 
 
 def _decisions(ctx, res) -> list:
-    if ctx.view == "b2c":
-        return []
     data = res["data"]
+    pool = (data["deals"] if ctx.view != "b2c" else []) + (data["waiting"] if ctx.view != "b2b" else [])
     states = {s["key"]: s for s in repo.find(ctx.tenant_id, "fd_decision_state")}
     out = []
     acts_by: dict = {}
     for a in sorted(data["acts"], key=lambda a: a.get("_local_date") or ""):
         acts_by.setdefault(a.get("deal_id"), []).append(a)
     stuck = {d["source_id"]: d for d in calc.stuck_deals(data["deals"], data["acts"], ctx.today.isoformat())}
-    for d in data["deals"]:
+    for d in pool:
         if d.get("status") != "open":
             continue
         last = (acts_by.get(d["source_id"]) or [None])[-1]
@@ -142,11 +146,21 @@ def _decisions(ctx, res) -> list:
         out.append({"key": f"deal:{d['source_id']}", "kind": "deal", "title": title, "reason": reason,
                     "money": money(int(d["value_minor"]), ctx.currency), "stage": d.get("stage"),
                     "expected": d.get("expected_close"), "contact_email": d.get("lead_email"),
+                    "contact_name": d.get("contact_name"),
                     "draft": {"subject": f"Next steps for {d.get('company') or d['name']}",
-                              "body": "Hi,\n\nI wanted to check where things stand on your side and what you need "
+                              "body": f"Hi {(d.get('contact_name') or '').split(' ')[0]},".replace("Hi ,", "Hi,") + "\n\nI wanted to check where things stand on your side and what you need "
                                       "from us to move forward.\n\nWould a short call this week help?\n\nBest,"}})
+    total_spend = sum((c["spend"] or {}).get("minor") or 0 for c in res["channels"])
+    for c in res["channels"]:
+        if c["spend"] and c["return"] is not None and c["return"] < 1 and (c["spend"]["minor"] or 0) >= 0.05 * total_spend:
+            out.append({"key": f"channel:{c['channel']}:{ctx.today.strftime('%Y-%m')}", "kind": "channel",
+                        "title": f"{c['label']} is losing money",
+                        "reason": f"{c['spend']['display']} spent this month has brought back {c['revenue']['display']}.",
+                        "money": c["spend"], "contact_email": None, "draft": None})
     week_ago = (ctx.today - timedelta(days=7)).isoformat()
     deal_keys = {(x.get("lead_email") or "").lower() for x in data["deals"]}
+    if ctx.view == "b2c":
+        data = {**data, "leads": []}
     for lead in data["leads"]:
         if (lead.get("icp_score") or 0) >= 85 and (lead.get("_local_date") or "") >= week_ago \
                 and (lead.get("email") or "").lower() not in deal_keys:
@@ -174,6 +188,7 @@ def today(view: Optional[str] = None, tenant: dict = Depends(VIEW)):
                 "reason": "Connect your project tool (coming in Phase 3)."}
     return {"headline": _headline(ctx, res), "revenue": res["revenue"], "forecast": res["forecast"],
             "target": money(res["target_minor"], ctx.currency) if res["target_minor"] else None,
+            "spend": res["spend"], "open_pipeline": res["open_pipeline"],
             "chart": _chart(ctx, res), "key_numbers": {"marketing_return": res["marketing_return"],
                                                         "likely_value": res["likely_value"], "cash_runway": cash,
                                                         "delivery": delivery},
@@ -220,6 +235,8 @@ async def act_on_decision(body: DecisionAction, tenant: dict = Depends(ADMIN), u
     decision = next((d for d in decisions if d["key"] == body.key), None)
     if not decision:
         raise HTTPException(404, "Decision not found")
+    if not decision.get("draft"):
+        raise HTTPException(409, "This decision has no email to send. Snooze it or act on it yourself.")
     email = (decision.get("contact_email") or "").lower()
     lead = db["pt_leads"].find_one({"tenant_id": ctx.tenant_id, "email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}},
                                    {"_id": 0, "id": 1}) if email else None
@@ -237,6 +254,20 @@ async def act_on_decision(body: DecisionAction, tenant: dict = Depends(ADMIN), u
 
 
 # ── Channels ───────────────────────────────────────────────────────
+def _unit(ctx) -> str:
+    return {"INR": "rupee", "USD": "dollar", "EUR": "euro", "GBP": "pound"}.get(ctx.currency, "unit of spend")
+
+
+def _channels_sentence(ctx, chans) -> Optional[str]:
+    ranked = sorted([c for c in chans if c["return"] is not None], key=lambda c: c["ratio_exact"])
+    if not ranked:
+        return None
+    w, b = ranked[0], ranked[-1]
+    sym = fmt(100, ctx.currency).rstrip("0123456789,. ")
+    return (f"{w['label']} brought back {sym}{w['ratio_exact']:.2f} for each {_unit(ctx)} spent. "
+            f"{b['label']} brought back {sym}{b['ratio_exact']:.2f}.")
+
+
 def _channels_title(ctx, chans) -> str:
     total_spend = sum((c["spend"] or {}).get("minor") or 0 for c in chans)
     losing = [c for c in chans if c["spend"] and c["return"] is not None and c["return"] < 1
@@ -246,7 +277,7 @@ def _channels_title(ctx, chans) -> str:
         return f"You are losing money on {worst['label']}"
     ranked = [c for c in chans if c["return"] is not None]
     if ranked:
-        return f"{max(ranked, key=lambda c: c['return'])['label']} brings back the most for each {ctx.currency} spent"
+        return f"{max(ranked, key=lambda c: c['return'])['label']} earns the most per {_unit(ctx)}"
     return "Add spend and revenue to compare your channels"
 
 
@@ -255,7 +286,9 @@ def channels(view: Optional[str] = None, tenant: dict = Depends(VIEW)):
     ctx = svc.Ctx(tenant, view)
     month = svc.compute(ctx)
     q90 = svc.compute(ctx, svc.last_90(ctx))
-    return {"title": _channels_title(ctx, month["channels"]), "month": month["channels"], "last_90": q90["channels"],
+    return {"title": _channels_title(ctx, month["channels"]), "sentence": _channels_sentence(ctx, month["channels"]),
+            "sentence_90": _channels_sentence(ctx, q90["channels"]), "total": month["revenue"],
+            "month": month["channels"], "last_90": q90["channels"],
             "revenue": month["revenue"], "spend": month["spend"], "marketing_return": month["marketing_return"],
             "adds_up": month["channel_sum_minor"] == (month["revenue"]["value"] or 0),
             "assumption": "Estimated. Added spend earns half of what that channel earns today, because returns drop as you scale."}
@@ -276,6 +309,37 @@ def simulate(from_channel: str, to_channel: str, amount_minor: int = Query(..., 
     est = calc.simulate_move(f, t, amount_minor)
     return {"estimated_change": money(est, ctx.currency), "trust": "estimated",
             "assumption": "Added spend earns half of that channel's current return; moved spend loses its current return."}
+
+
+class WhatIfIn(BaseModel):
+    text: str
+
+
+@router.post("/channels/whatif")
+def what_if(body: WhatIfIn, tenant: dict = Depends(VIEW)):
+    """Session-only: parse pasted channel figures and compute returns. Nothing is saved."""
+    from services.metrics.money import to_minor
+    ctx = svc.Ctx(tenant)
+    rows, errors = [], []
+    for i, line in enumerate(body.text.strip().splitlines()[:30], start=1):
+        parts = [p.strip() for p in line.split(",")]
+        if len(parts) != 5:
+            errors.append({"line": i, "error": "needs: name, spend, leads, customers, revenue"})
+            continue
+        try:
+            name, sp, leads, cust, rev = parts[0][:60], to_minor(parts[1]), int(parts[2]), int(parts[3]), to_minor(parts[4])
+            if sp is None or rev is None or min(sp, rev, leads, cust) < 0:
+                raise ValueError
+        except ValueError:
+            errors.append({"line": i, "error": "spend and revenue must be amounts; leads and customers whole numbers"})
+            continue
+        ret = calc.marketing_return(rev, sp)
+        rows.append({"channel": f"whatif_{i}", "label": name, "spend": money(sp, ctx.currency) if sp else None,
+                     "revenue": money(rev, ctx.currency), "leads": leads, "customers": cust, "return": ret,
+                     "ratio_exact": (rev / sp) if sp else None, "return_display": ratio_display(ret),
+                     "cost_per_customer": money(sp // cust, ctx.currency) if sp and cust else None, "scalable": True})
+    return {"title": _channels_title(ctx, rows), "sentence": _channels_sentence(ctx, rows), "rows": rows,
+            "errors": errors, "saved": False}
 
 
 # ── Pipeline ───────────────────────────────────────────────────────
@@ -301,33 +365,35 @@ def pipeline(view: Optional[str] = None, tenant: dict = Depends(VIEW)):
             "funnel_tracked": bool(data["hist"]),
             "stuck": [{"id": d["source_id"], "name": d["name"], "value": money(int(d["value_minor"]), ctx.currency),
                        "reasons": d["_reasons"], "activity": d["_activity"]} for d in stuck],
-            "qualify_rate": [{"channel": k, "label": calc.label(k), **v} for k, v in qrate.items()]}
+            "qualify_rate": [{"channel": k, "label": calc.label(k), **v} for k, v in qrate.items()],
+            "insights": calc.stuck_insights(data["deals"], data["acts"], people, ctx.today.isoformat(),
+                                            lambda m: fmt(m, ctx.currency))}
+
+
+B2C_STEPS = [("leads", "Leads"), ("added_to_cart", "Added to cart"), ("started_checkout", "Started checkout"),
+             ("ordered", "Ordered")]
 
 
 def _pipeline_b2c(ctx, res) -> dict:
-    tx = res["data"]["tx"]
-    month_tx = [t for t in tx if tzlib.in_period(t.get("_local_date"), ctx.period)]
-    unfinished = [t for t in month_tx if t.get("kind") == "order" and t.get("status") in ("pending", "abandoned", "unpaid")]
-    paid = [t for t in tx if t.get("kind") == "order" and t.get("status") == "paid"]
-    by_cust: dict = {}
-    for t in paid:
-        k = (t.get("customer_email") or t.get("customer_phone") or "").lower()
-        if k:
-            by_cust.setdefault(k, []).append(t["_local_date"])
-    due = []
-    for k, dates in by_cust.items():
-        dates = sorted(dates)
-        if len(dates) >= 2:
-            gaps = [(date.fromisoformat(b) - date.fromisoformat(a)).days for a, b in zip(dates, dates[1:])]
-            nxt = date.fromisoformat(dates[-1]) + timedelta(days=sorted(gaps)[len(gaps) // 2])
-            if nxt <= ctx.today:
-                due.append({"customer": k, "last_order": dates[-1], "due_since": nxt.isoformat()})
-    orders = len({t["source_id"] for t in month_tx if t.get("kind") == "order" and t.get("status") == "paid"})
-    return {"title": f"{len(unfinished)} unfinished checkouts this month" if month_tx else "No orders yet",
-            "funnel": [{"stage": "leads", "count": res["leads"]["value"] or 0}, {"stage": "orders", "count": orders}],
-            "unfinished": [{"id": t["source_id"], "amount": money(int(t["amount_minor"]), ctx.currency),
-                            "date": t["_local_date"]} for t in unfinished],
-            "reorder_due": due, "leads": res["leads"]}
+    data = res["data"]
+    month = ctx.today.strftime("%Y-%m")
+    totals = {t["metric"]: t.get("count") for t in data["source_totals"] if t.get("period") == month}
+    orders = len({t["source_id"] for t in res["rc"]["records"] if t.get("kind") == "order"})
+    counts = {"leads": res["leads"]["value"], "added_to_cart": totals.get("added_to_cart"),
+              "started_checkout": totals.get("started_checkout"), "ordered": orders if data["tx"] else None}
+    steps = [{"stage": k, "label": lbl, "count": counts[k]} for k, lbl in B2C_STEPS]
+    waiting = sorted(res["refs"]["likely_value"]["rows"], key=lambda d: -int(d["value_minor"]))
+    lv, op = res["likely_value"], res["open_pipeline"]
+    return {"title": f"{lv['display']} is likely from {op['display']} waiting" if lv["value"] is not None
+            else "No waiting revenue imported yet", "open_pipeline": op, "likely_value": lv,
+            "waiting": [{"id": d["source_id"], "name": d["name"], "type": d.get("stage"),
+                         "value": money(int(d["value_minor"]), ctx.currency), "probability": d.get("probability"),
+                         "likely": money(d["_likely_minor"], ctx.currency), "expected": d.get("expected_close")}
+                        for d in waiting],
+            "funnel": [{**x, "count": x["count"]} for x in steps],
+            "funnel_note": None if all(x["count"] is not None for x in steps) else
+            "Cart and checkout counts are not tracked yet. Import your store's funnel totals as 'Your tools' own totals'.",
+            "insights": calc.b2c_insights([x for x in steps if x["count"] is not None], res["channels"])}
 
 
 # ── Sources ────────────────────────────────────────────────────────
@@ -347,23 +413,43 @@ def sources(tenant: dict = Depends(ADMIN)):
                         "approved_by": d.get("approved_by"), "approved_at": d.get("approved_at"),
                         "sources": (m or {}).get("sources") or [{"name": n} for n in d["source_priority"]],
                         "status": (m or {}).get("status"), "last_checked_at": (m or {}).get("last_checked_at")})
-    disagree = [r for r in repo.find(ctx.tenant_id, "fd_reconciliations", {"period": ctx.today.strftime("%Y-%m")})
-                if r.get("result") == "mismatch"]
-    for st in res["data"]["source_totals"]:
-        if st["metric"] == "leads" and st.get("count") is not None:
-            aria = len([p for p in res["refs"]["leads"]["rows"] if svc.source_name(p.get("source")) == st["source"]
-                        or p.get("channel") == calc.founder_channel(st["source"])])
-            if aria != st["count"]:
-                disagree.append({"metric": "leads", "source": st["source"], "source_total": st["count"],
-                                 "aria_total": aria, "reason": st.get("reason") or "Repeat submissions with the same "
-                                 "email or phone are counted once by ARIA."})
-    for r in disagree:
-        if r["metric"] == "revenue":
-            r["source_display"], r["aria_display"] = fmt(r["source_total"], ctx.currency), fmt(r["aria_total"], ctx.currency)
+    disagree = []
+    for v in (["b2b", "b2c"] if ctx.mode == "hybrid" else [ctx.view]):
+        disagree += _disagreements(svc.Ctx(tenant, v), res if v == ctx.view else svc.compute(svc.Ctx(tenant, v)))
     return {"title": "Every number has one definition" if not disagree else f"{len(disagree)} place(s) where your tools disagree",
             "metrics": metrics, "disagreements": disagree, "syncs": list(fresh.values()),
             "imports": repo.find(ctx.tenant_id, "fd_import_batches", sort=[("at", -1)], limit=30),
             "settings": ctx.settings}
+
+
+def _disagreements(ctx, res) -> list:
+    out = [r for r in res["recs"] if r["result"] == "mismatch"]
+    seg_ok = lambda st: ctx.mode != "hybrid" or (st.get("segment") or "b2b") == ctx.view  # noqa: E731
+    for st in res["data"]["source_totals"]:
+        if st["metric"] == "leads" and st.get("count") is not None and seg_ok(st):
+            aria = len([p for p in res["refs"]["leads"]["rows"] if svc.source_name(p.get("source")) == st["source"]
+                        or p.get("channel") == calc.founder_channel(st["source"])])
+            if aria != st["count"]:
+                out.append({"metric": "leads", "source": st["source"], "source_total": st["count"], "aria_total": aria,
+                            "reason": st.get("reason") or "Repeat submissions with the same email or phone are counted once."})
+    if res["flags"]:
+        out.append({"metric": "signed agreements", "source": "CRM", "source_total": f"{len(res['flags'])} won deal(s) have none",
+                    "aria_total": "still counted as revenue",
+                    "reason": "ARIA counts a deal by its won date and flags it until the agreement is added."})
+    conv: dict = {}
+    for r in res["data"]["ads"]:
+        if tzlib.in_period(r.get("_local_date"), ctx.period) and r.get("platform_conversions") is not None:
+            conv[r["channel"]] = conv.get(r["channel"], 0) + int(r["platform_conversions"])
+    for c in res["channels"]:
+        if c["channel"] in conv and conv[c["channel"]] != c["customers"]:
+            out.append({"metric": f"{c['label']} {'orders' if ctx.view == 'b2c' else 'customers'}", "source": c["label"],
+                        "source_total": conv[c["channel"]], "aria_total": c["customers"],
+                        "reason": "Ad platforms also claim sales that came through other channels. ARIA credits each "
+                                  "sale once, to the last known channel before it."})
+    for r in out:
+        if r["metric"] == "revenue":
+            r["source_display"], r["aria_display"] = fmt(r["source_total"], ctx.currency), fmt(r["aria_total"], ctx.currency)
+    return out
 
 
 class DefinitionIn(BaseModel):
@@ -435,6 +521,7 @@ class TargetIn(BaseModel):
     month: str
     amount: str
     currency: Optional[str] = None
+    metric: str = "revenue"
 
 
 @router.post("/targets")
@@ -443,8 +530,10 @@ def set_target(body: TargetIn, tenant: dict = Depends(ADMIN)):
     minor = to_minor(body.amount)
     if minor is None or minor <= 0 or len(body.month) != 7:
         raise HTTPException(400, "Give a month like 2026-12 and a positive amount")
+    if body.metric not in ("revenue", "revenue_b2b", "revenue_b2c"):
+        raise HTTPException(400, "metric must be revenue, revenue_b2b or revenue_b2c")
     ctx = svc.Ctx(tenant)
-    repo.upsert_many(tenant["id"], "fd_targets", [{"source": "manual", "month": body.month, "metric": "revenue",
+    repo.upsert_many(tenant["id"], "fd_targets", [{"source": "manual", "month": body.month, "metric": body.metric,
                                                    "amount_minor": minor, "currency": body.currency or ctx.currency,
                                                    "is_demo": ctx.is_demo}])
     return {"ok": True, "target": money(minor, body.currency or ctx.currency)}

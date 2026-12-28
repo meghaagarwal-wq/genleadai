@@ -125,7 +125,7 @@ def test_channel_revenue_including_unknown_and_existing_equals_total(cleanup):
 
 
 def test_records_behind_each_number_add_up(cleanup):
-    t = _tenant()
+    t = _tenant("hybrid")
     cleanup.append(t["id"])
     from services.metrics import demo_seed  # same shape, but into a test tenant
     demo_seed.DEMO_TENANT, old = t["id"], demo_seed.DEMO_TENANT
@@ -136,8 +136,13 @@ def test_records_behind_each_number_add_up(cleanup):
     db["fd_settings"].update_one({"tenant_id": t["id"]}, {"$set": {"enabled": False}})
     for name in list(repo.UNIQUE_KEYS):
         db[name].update_many({"tenant_id": t["id"]}, {"$set": {"is_demo": False}})
-    res = svc.compute(_ctx(t))
+    res = svc.compute(_ctx(t, "b2b"))
     assert res["revenue"]["value"] == int(48.2 * L) and res["leads"]["value"] == 224
+    b2c = svc.compute(_ctx(t, "b2c"))
+    assert b2c["revenue"]["value"] == int(81.6 * L) and round(b2c["forecast"]["value"] / L, 1) == 97.3
+    assert b2c["channel_sum_minor"] == b2c["revenue"]["value"] and b2c["likely_value"]["display"] == "₹10.1 L"
+    q90 = svc.compute(_ctx(t, "b2b"), svc.last_90(_ctx(t, "b2b")))
+    assert {c["channel"]: c["revenue"]["minor"] for c in q90["channels"]}["linkedin_outreach"] == int(36.4 * L)
     for ref, item in res["refs"].items():
         key = item["amount_key"]
         total = sum(r[key] for r in item["rows"]) if key else len(item["rows"])
@@ -349,3 +354,13 @@ def test_undone_import_leaves_sync_status(cleanup):
     b = csv_import.commit(t["id"], "deals", csv_import.parse("deals", DEALS_CSV, None, "YYYY-MM-DD", "INR"), "o", "a.csv")
     csv_import.undo(t["id"], b["id"])
     assert "CSV: deals" not in checks.freshness(repo.find(t["id"], "fd_sync_runs"))
+
+
+def test_whatif_is_not_saved(cleanup):
+    t = _tenant()
+    cleanup.append(t["id"])
+    out = _client(t, "member").post("/api/founder/channels/whatif",
+                                    json={"text": "Meta Ads, 180000, 74, 1, 120000\nbad line"}).json()
+    assert out["rows"][0]["return"] == 0.67 and out["errors"][0]["line"] == 2 and out["saved"] is False
+    assert out["title"] == "You are losing money on Meta Ads"
+    assert repo.find(t["id"], "fd_ad_spend_daily") == [] and repo.find(t["id"], "fd_metric_snapshots") == []

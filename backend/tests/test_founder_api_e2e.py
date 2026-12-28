@@ -55,10 +55,14 @@ def test_today_b2b():
     print("FLAGS", json.dumps(d["flags"])[:600])
 
 
-def test_today_b2c_reason_not_zero():
+def test_today_b2c_sample_marigold():
     d = requests.get(f"{API}/today?view=b2c", headers=_h(), timeout=60).json()
-    print("B2C revenue", d["revenue"])
-    assert d["revenue"]["value"] is None and d["revenue"].get("reason"), d["revenue"]
+    from services.metrics.tz import today_local
+    day = today_local("Asia/Kolkata")
+    import calendar
+    expect = round(816000000 / day.day * calendar.monthrange(day.year, day.month)[1] / 1e7, 1)
+    assert d["revenue"]["display"] == "₹81.6 L" and d["forecast"]["display"] == f"₹{expect} L"
+    assert d["revenue"]["status"] == "mismatch"  # store says 86.3 L before refunds/cancellations
 
 
 def test_today_combined():
@@ -80,7 +84,7 @@ def test_records(ref, total):
 def test_records_default_view_revenue():
     d = requests.get(f"{API}/records?ref=revenue", headers=_h(), timeout=60).json()
     print("records revenue default view total", d.get("total"))
-    assert d["total"] == 482000000
+    assert d["total"] == 482000000 + 816000000  # hybrid default view is Combined
 
 
 def test_records_csv():

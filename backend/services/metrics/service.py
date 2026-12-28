@@ -69,6 +69,9 @@ def load(ctx: Ctx) -> dict:
     costs = [{**x, "_local_date": x.get("date")} for x in repo.find(t, "fd_channel_costs", q)]
     hist = [{**x, "_local_date": local_date(x, "changed_date", "changed_at", tz)} for x in repo.find(t, "fd_deal_stage_history", q)]
     acts = [{**x, "_local_date": local_date(x, "date", "at", tz)} for x in repo.find(t, "fd_deal_activities", q)]
+    if ctx.mode == "hybrid" and ctx.view in ("b2b", "b2c"):
+        keep = lambda r: (r.get("segment") or "b2b") == ctx.view  # noqa: E731
+        leads, ads, costs = [x for x in leads if keep(x)], [x for x in ads if keep(x)], [x for x in costs if keep(x)]
     data = {"leads": leads, "hist": hist, "acts": acts, "missing": {}, "rates": []}
     for key, rows, amt, dk in (("deals", deals, "value_minor", "_won_local"), ("tx", tx, "amount_minor", "_local_date"),
                                ("ads", ads, "amount_minor", "_local_date"), ("costs", costs, "amount_minor", "_local_date")):
@@ -77,9 +80,11 @@ def load(ctx: Ctx) -> dict:
         for cur, m in miss.items():
             data["missing"].setdefault(key, {})[cur] = m
         data["rates"] += rates
+    data["waiting"] = [d for d in data["deals"] if d.get("segment") == "b2c"]
+    data["deals"] = [d for d in data["deals"] if d.get("segment") != "b2c"]
     data["fresh"] = checks.freshness(repo.find(t, "fd_sync_runs"))
     data["defs"] = definitions.current(t)
-    data["targets"] = repo.find(t, "fd_targets", {"month": ctx.today.strftime("%Y-%m"), "metric": "revenue"})
+    data["targets"] = repo.find(t, "fd_targets", {"month": ctx.today.strftime("%Y-%m")})
     data["source_totals"] = repo.find(t, "fd_source_totals", {"period": ctx.today.strftime("%Y-%m")})
     return data
 
@@ -120,6 +125,18 @@ def result(ctx: Ctx, data: dict, metric: str, value, *, unit: str, sources: list
     return out
 
 
+def _target(ctx: Ctx, targets: list) -> Optional[int]:
+    by = {t["metric"]: int(t["amount_minor"]) for t in targets}
+    if ctx.view == "b2b":
+        return by.get("revenue_b2b", by.get("revenue"))
+    if ctx.view == "b2c":
+        return by.get("revenue_b2c", by.get("revenue"))
+    if "revenue" in by:
+        return by["revenue"]
+    parts = [by[k] for k in ("revenue_b2b", "revenue_b2c") if k in by]
+    return sum(parts) if parts else None
+
+
 def _srcs(rows: list) -> list:
     return sorted({r.get("source") for r in rows if r.get("source")})
 
@@ -156,14 +173,25 @@ def compute(ctx: Ctx, period: Optional[dict] = None) -> dict:
 
     # reconciliation of exact revenue against the source's own total
     mism = False
-    for st in data["source_totals"]:
-        if st["metric"] == "revenue":
-            rec = checks.reconcile(revenue_minor, int(st["amount_minor"]), ctx.settings["mismatch_threshold_pct"])
+    seg = {"b2b": ("b2b", None), "b2c": ("b2c", None)}.get(ctx.view)
+    rev_totals = [st for st in data["source_totals"] if st["metric"] == "revenue"]
+    if seg:
+        rev_totals = [st for st in rev_totals if st.get("segment") in seg]
+    elif len({st.get("segment") for st in rev_totals}) > 1:
+        rev_totals = [{"metric": "revenue", "source": "All tools", "period": rev_totals[0]["period"],
+                       "amount_minor": sum(int(x["amount_minor"]) for x in rev_totals),
+                       "reason": "; ".join(x.get("reason") or "" for x in rev_totals)}]
+    recs = []
+    for st in rev_totals:
+        rec = checks.reconcile(revenue_minor, int(st["amount_minor"]), ctx.settings["mismatch_threshold_pct"])
+        recs.append({"metric": "revenue", "source": st["source"], "source_total": int(st["amount_minor"]),
+                     "aria_total": revenue_minor, "reason": st.get("reason"), "result": rec["result"]})
+        if seg or ctx.mode != "hybrid":
             repo.upsert_many(ctx.tenant_id, "fd_reconciliations", [{
                 "metric": "revenue", "source": st["source"], "period": st["period"], "aria_total": revenue_minor,
                 "source_total": int(st["amount_minor"]), "gap": rec["gap"], "gap_pct": rec["gap_pct"],
                 "result": rec["result"], "reason": st.get("reason"), "checked_at": ctx.now, "is_demo": ctx.is_demo}])
-            mism = mism or rec["result"] == "mismatch"
+        mism = mism or rec["result"] == "mismatch"
 
     rev_def = "revenue_b2b" if ctx.view == "b2b" else "revenue_b2c" if ctx.view == "b2c" else "revenue_b2b"
     revenue = result(ctx, data, "revenue", revenue_minor, unit="money", sources=rev_sources, connected=rev_connected,
@@ -179,7 +207,7 @@ def compute(ctx: Ctx, period: Optional[dict] = None) -> dict:
     forecast = result(ctx, data, "forecast", fval, unit="money", sources=rev_sources, connected=rev_connected,
                       def_key="forecast_b2c" if ctx.view == "b2c" else "forecast_b2b", period=p, missing_key="deals",
                       reason="Import deals or orders by CSV, or connect your CRM.")
-    target_minor = sum(int(t["amount_minor"]) for t in data["targets"]) if data["targets"] else None
+    target_minor = _target(ctx, data["targets"])
 
     # leads
     lp = calc.lead_people(data["leads"], p)
@@ -210,6 +238,7 @@ def compute(ctx: Ctx, period: Optional[dict] = None) -> dict:
                          "leads": len(people_by_ch.get(ch, [])), "customers": rv.get("sales", 0),
                          "return": ret, "return_display": ratio_display(ret),
                          "ratio_exact": (rev_m / sp_m) if sp_m else None,
+                         "cost_per_customer": money(sp_m // rv["sales"], ctx.currency) if sp_m and rv.get("sales") else None,
                          "scalable": ch not in calc.NON_SCALABLE or ch in ctx.settings["scalable_channels"]})
         refs[f"channel:{ch}:revenue"] = {"rows": rv.get("records", []), "amount_key": "_amt", "total": rev_m}
         refs[f"channel:{ch}:spend"] = {"rows": sp.get("records", []), "amount_key": "amount_minor", "total": sp_m or 0}
@@ -227,22 +256,22 @@ def compute(ctx: Ctx, period: Optional[dict] = None) -> dict:
                    reason="Import ad spend or channel costs by CSV, or connect Google Ads / Meta Ads.")
     channel_sum = sum(c["revenue"]["minor"] for c in channels)
 
-    # pipeline (as of now, not period-bound)
-    op, lv = calc.open_pipeline(data["deals"]), calc.likely_value(data["deals"])
+    # pipeline (as of now, not period-bound). B2C "pipeline" = waiting revenue (quotes, carts, reorders).
+    pool = (data["deals"] if use_b2b else []) + (data["waiting"] if use_b2c else [])
+    op, lv = calc.open_pipeline(pool), calc.likely_value(pool)
     refs["open_pipeline"] = {"rows": op["records"], "amount_key": "value_minor", "total": op["value"]}
     refs["likely_value"] = {"rows": lv["records"], "amount_key": "_likely_minor", "total": lv["value"]}
-    deal_srcs = _srcs(data["deals"])
-    pipeline_ok = bool(data["deals"]) and use_b2b
-    open_r = result(ctx, data, "open_pipeline", op["value"], unit="money", sources=deal_srcs, connected=pipeline_ok,
-                    missing_key="deals", ref="open_pipeline",
-                    reason="Import deals by CSV, or connect your CRM." if use_b2b else "B2C workspaces have no deal pipeline.")
-    likely_r = result(ctx, data, "likely_value", lv["value"], unit="money", sources=deal_srcs, connected=pipeline_ok,
-                      missing_key="deals", ref="likely_value",
-                      reason="Import deals by CSV, or connect your CRM." if use_b2b else "B2C workspaces have no deal pipeline.")
+    deal_srcs = _srcs(pool)
+    why = "Import deals by CSV, or connect your CRM." if use_b2b else \
+        "Import waiting revenue (quotes, unfinished carts, reorders) by CSV."
+    open_r = result(ctx, data, "open_pipeline", op["value"], unit="money", sources=deal_srcs, connected=bool(pool),
+                    missing_key="deals", ref="open_pipeline", reason=why)
+    likely_r = result(ctx, data, "likely_value", lv["value"], unit="money", sources=deal_srcs, connected=bool(pool),
+                      missing_key="deals", ref="likely_value", reason=why)
     return {"ctx": ctx, "data": data, "refs": refs, "period": p, "revenue": revenue, "forecast": forecast,
             "target_minor": target_minor, "leads": leads, "lead_raw": lp["raw_count"], "channels": channels,
             "channel_sum_minor": channel_sum, "marketing_return": mret, "spend": spend, "open_pipeline": open_r,
-            "likely_value": likely_r, "due_deals": fb["records"], "flags": rb["flags"], "rb": rb, "rc": rc}
+            "likely_value": likely_r, "due_deals": fb["records"], "flags": rb["flags"], "rb": rb, "rc": rc, "recs": recs}
 
 
 SNAPSHOT_METRICS = ("revenue", "forecast", "leads", "marketing_return", "ad_spend", "open_pipeline", "likely_value")

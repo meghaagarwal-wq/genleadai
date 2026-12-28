@@ -3,17 +3,28 @@ import { Card, NumberButton, StatusNote, Title, V, Loading, ErrorBox, useFounder
 
 const STAGE = { leads: 'Leads', qualified: 'Qualified', proposal: 'Proposal sent', won: 'Won', orders: 'Orders' };
 
-function Funnel({ steps, tracked }) {
+function Insights({ items }) {
+  if (!items?.length) return null;
+  return (
+    <ul className="mb-3" data-testid="pipeline-insights">{items.map((x) => (
+      <li key={x.title} className="py-2" style={{ borderTop: `1px solid ${V.line}` }}>
+        <p className="font-medium">{x.title}</p><p className="text-sm" style={{ color: V.muted }}>{x.detail}</p>
+      </li>))}</ul>
+  );
+}
+
+function Funnel({ steps, tracked, note, title }) {
   const top = steps[0]?.count || 1;
   return (
     <Card testid="pipeline-funnel">
-      <h2 className="text-lg" style={{ fontFamily: V.display }}>From lead to customer, this month</h2>
+      <h2 className="text-lg" style={{ fontFamily: V.display }}>{title || 'From lead to customer, this month'}</h2>
+      {note && <p className="text-sm" style={{ color: V.muted }}>{note}</p>}
       {tracked === false && <p className="text-sm" style={{ color: V.muted }}>Stage changes are not tracked yet. Import deal stage history to fill this in.</p>}
       <div className="mt-3 space-y-2">{steps.map((s) => (
         <div key={s.stage} data-testid={`funnel-${s.stage}`}>
-          <div className="flex justify-between text-sm"><span>{STAGE[s.stage] || s.stage}</span><strong>{s.count}</strong></div>
+          <div className="flex justify-between text-sm"><span>{s.label || STAGE[s.stage] || s.stage}</span><strong>{s.count == null ? 'not tracked' : s.count.toLocaleString('en-IN')}</strong></div>
           <div className="h-2 rounded-full" style={{ background: V.line }}>
-            <div className="h-2 rounded-full" style={{ width: `${Math.max(2, (s.count / top) * 100)}%`, background: V.primary }} /></div>
+            <div className="h-2 rounded-full" style={{ width: `${s.count == null ? 0 : Math.max(2, (s.count / top) * 100)}%`, background: V.primary }} /></div>
         </div>))}</div>
     </Card>
   );
@@ -47,6 +58,7 @@ function B2B({ data, openRecords }) {
         <Funnel steps={data.funnel} tracked={data.funnel_tracked} />
         <Card testid="pipeline-stuck">
           <h2 className="text-lg" style={{ fontFamily: V.display }}>Where it gets stuck</h2>
+          <Insights items={data.insights} />
           {data.stuck.length === 0 && <p className="text-sm" style={{ color: V.muted }}>No stuck deals.</p>}
           <ul>{data.stuck.map((s) => (
             <li key={s.id} className="py-3" style={{ borderTop: `1px solid ${V.line}` }} data-testid={`stuck-${s.id}`}>
@@ -64,19 +76,34 @@ function B2B({ data, openRecords }) {
   );
 }
 
-function B2C({ data }) {
+function B2C({ data, openRecords }) {
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Funnel steps={data.funnel} />
-      <Card testid="pipeline-b2c-lists">
-        <h2 className="text-lg" style={{ fontFamily: V.display }}>Unfinished checkouts</h2>
-        {data.unfinished.length === 0 ? <p className="text-sm" style={{ color: V.muted }}>None this month.</p>
-          : <ul>{data.unfinished.map((u) => <li key={u.id} className="text-sm py-1">{u.date} · {u.amount.display}</li>)}</ul>}
-        <h2 className="mt-5 text-lg" style={{ fontFamily: V.display }}>Customers due to reorder</h2>
-        {data.reorder_due.length === 0 ? <p className="text-sm" style={{ color: V.muted }}>Nobody is due yet.</p>
-          : <ul>{data.reorder_due.map((c) => <li key={c.customer} className="text-sm py-1">{c.customer}: due since {c.due_since}</li>)}</ul>}
+    <>
+      <Card testid="pipeline-waiting" className="mb-6">
+        <div className="flex flex-wrap gap-6 text-sm" style={{ color: V.muted }}>
+          <span>Waiting in total <NumberButton display={data.open_pipeline.display} testid="pipeline-open"
+            onOpen={() => openRecords({ ref: 'open_pipeline', title: 'Waiting revenue' })} /></span>
+          <span>Likely <NumberButton display={data.likely_value.display} testid="pipeline-likely"
+            onOpen={() => openRecords({ ref: 'likely_value', title: 'Likely from waiting revenue' })} /></span>
+        </div>
+        <StatusNote m={data.likely_value} testid="pipeline-likely-status" />
+        <p className="mt-1 text-xs" style={{ color: V.muted }}>Likely value is what is waiting, multiplied by how often it usually comes in.</p>
+        {data.waiting.length > 0 && <div className="mt-4 overflow-x-auto"><table className="w-full text-sm">
+          <thead><tr style={{ color: V.muted }}>{['Waiting revenue', 'Type', 'Value', 'Chance', 'Likely value', 'Expected'].map((h) => <th key={h} className="py-2 pr-4 text-left font-medium">{h}</th>)}</tr></thead>
+          <tbody>{data.waiting.map((d) => (
+            <tr key={d.id} data-testid={`waiting-row-${d.id}`} style={{ borderTop: `1px solid ${V.line}` }}>
+              <td className="py-3 pr-4 font-medium">{d.name}</td><td className="py-3 pr-4">{d.type}</td><td className="py-3 pr-4">{d.value.display}</td>
+              <td className="py-3 pr-4">{d.probability != null ? `${Math.round(d.probability * 100)}%` : 'not given'}</td>
+              <td className="py-3 pr-4 font-semibold">{d.likely.display}</td><td className="py-3 pr-4">{d.expected || '—'}</td>
+            </tr>))}</tbody></table></div>}
       </Card>
-    </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Funnel steps={data.funnel} note={data.funnel_note} title="From lead to order, this month" />
+        <Card testid="pipeline-stuck"><h2 className="text-lg" style={{ fontFamily: V.display }}>Where it gets stuck</h2>
+          <Insights items={data.insights} />
+          {!data.insights?.length && <p className="text-sm" style={{ color: V.muted }}>Not enough data yet.</p>}</Card>
+      </div>
+    </>
   );
 }
 
@@ -88,7 +115,7 @@ export default function PipelineTab({ view, openRecords, ctx }) {
   return (
     <div data-testid="pipeline-tab">
       <Title testid="pipeline-title">{data.title}</Title>
-      {b2c ? <B2C data={data} /> : <B2B data={data} openRecords={openRecords} />}
+      {b2c ? <B2C data={data} openRecords={openRecords} /> : <B2B data={data} openRecords={openRecords} />}
     </div>
   );
 }

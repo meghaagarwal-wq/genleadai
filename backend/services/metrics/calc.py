@@ -19,7 +19,7 @@ LABELS = {
     "google_paid": "Google Ads", "meta_paid": "Meta Ads", "linkedin_paid": "LinkedIn Ads", "bing_paid": "Microsoft Ads",
     "linkedin_outreach": "LinkedIn outreach", "email_outreach": "Email outreach", "referral": "Referrals",
     "google_organic": "Google search", "meta_organic": "Facebook & Instagram (unpaid)", "events": "Events",
-    "partners": "Partners", EXISTING: "Existing customers", UNKNOWN: "Unknown",
+    "partners": "Partners", "influencers": "Influencers", EXISTING: "Existing customers", UNKNOWN: "Unknown",
 }
 _FOUNDER_ALIASES = {
     "referral": "referral", "referrals": "referral", "word of mouth": "referral",
@@ -27,7 +27,7 @@ _FOUNDER_ALIASES = {
     "email outreach": "email_outreach", "email_outreach": "email_outreach", "cold email": "email_outreach",
     "events": "events", "event": "events", "partners": "partners", "partner": "partners",
     "existing customer": EXISTING, "existing customers": EXISTING, "existing_customers": EXISTING,
-    "google ads": "google_paid", "meta ads": "meta_paid", "facebook ads": "meta_paid",
+    "influencer": "influencers", "influencers": "influencers", "google ads": "google_paid", "meta ads": "meta_paid", "facebook ads": "meta_paid",
 }
 
 
@@ -93,7 +93,17 @@ def lead_people(leads: list, period: dict) -> dict:
 
 
 # ── channel credit ──────────────────────────────────────────────────
-def credit_channel(sale: dict, leads: list, prior_customer_keys: set) -> tuple:
+def lead_index(leads: list) -> dict:
+    idx: dict = {}
+    for lead in leads:
+        if (lead.get("channel") or UNKNOWN) in (UNKNOWN, "direct"):
+            continue
+        for k in person_keys(lead):
+            idx.setdefault(k, []).append(lead)
+    return idx
+
+
+def credit_channel(sale: dict, leads, prior_customer_keys: set) -> tuple:
     """Last known non-direct channel before the sale; existing customers kept separate; else Unknown."""
     keys = person_keys({"email": sale.get("customer_email") or sale.get("lead_email"),
                         "phone": sale.get("customer_phone") or sale.get("lead_phone")})
@@ -101,8 +111,9 @@ def credit_channel(sale: dict, leads: list, prior_customer_keys: set) -> tuple:
         return EXISTING, "existing customer"
     when = sale.get("_won_local") or sale.get("_local_date") or "9999-12-31"
     if keys:
-        touches = [lead for lead in leads if person_keys(lead) & keys and (lead.get("_local_date") or "") <= when
-                   and (lead.get("channel") or UNKNOWN) not in (UNKNOWN, "direct")]
+        idx = leads if isinstance(leads, dict) else lead_index(leads)
+        cands = {id(x): x for k in keys for x in idx.get(k, [])}.values()
+        touches = [lead for lead in cands if (lead.get("_local_date") or "") <= when]
         if touches:
             last = max(touches, key=lambda r: r.get("_local_date") or "")
             return last["channel"], f"lead record {last.get('source')}:{last.get('source_id')}"
@@ -113,8 +124,9 @@ def credit_channel(sale: dict, leads: list, prior_customer_keys: set) -> tuple:
 
 def revenue_by_channel(sales: list, leads: list, prior_customer_keys: set, amount_key: str) -> dict:
     by: dict = {}
+    idx = lead_index(leads)
     for s in sales:
-        ch, why = credit_channel(s, leads, prior_customer_keys)
+        ch, why = credit_channel(s, idx, prior_customer_keys)
         b = by.setdefault(ch, {"channel": ch, "label": label(ch), "revenue_minor": 0, "sales": 0, "records": []})
         b["revenue_minor"] += int(s[amount_key])
         b["sales"] += 1 if int(s[amount_key]) > 0 else 0
@@ -249,3 +261,70 @@ def simulate_move(from_ch: dict, to_ch: dict, amount_minor: int) -> Optional[int
     gain = Decimal(amount_minor) * Decimal(str(to)) * Decimal("0.5")
     loss = Decimal(amount_minor) * Decimal(str(fr))
     return _q(gain - loss)
+
+
+# ── "Where it gets stuck": rules, shown only when the data supports them ──
+def _median(xs: list):
+    xs = sorted(xs)
+    return xs[len(xs) // 2] if xs else None
+
+
+def stuck_insights(deals: list, acts: list, people: list, today: str, money_fmt) -> list:
+    from datetime import date
+    out = []
+    by_deal: dict = {}
+    for a in sorted(acts, key=lambda a: a.get("_local_date") or ""):
+        by_deal.setdefault(a.get("deal_id"), []).append(a)
+    waits, fast, slow = [], [], []
+    for d in deals:
+        seq = by_deal.get(d.get("source_id"), [])
+        sent = next((a for a in seq if a.get("type") == "proposal_sent"), None)
+        if not sent:
+            continue
+        nxt = next((a for a in seq if a["_local_date"] > sent["_local_date"] and a.get("direction") == "outbound"), None)
+        end = nxt["_local_date"] if nxt else (today if d.get("status") == "open" else None)
+        if end:
+            gap = (date.fromisoformat(end) - date.fromisoformat(sent["_local_date"])).days
+            waits.append(gap)
+            if d.get("status") in ("won", "lost") and nxt:
+                (fast if gap <= 3 else slow).append(d["status"] == "won")
+    if len(waits) >= 2:
+        out.append({"title": f"Proposals wait {_median(waits)} days for a first follow-up",
+                    "detail": f"Median across {len(waits)} proposals with tracked activity."})
+    if len(fast) >= 4 and len(slow) >= 4:
+        rf, rs = sum(fast) / len(fast), sum(slow) / len(slow)
+        out.append({"title": "Deals followed up within 3 days close more often" if rf > rs else
+                    "Fast follow-up has not changed win rates",
+                    "detail": f"{round(rf * 100)}% won when followed up within 3 days, {round(rs * 100)}% when later."})
+    rates = qualify_rate(people)
+    tracked = {k: v for k, v in rates.items() if v["tracked"] >= 20}
+    if tracked:
+        worst_ch, w = min(tracked.items(), key=lambda kv: kv[1]["qualified"] / kv[1]["leads"])
+        reasons = [p.get("disqualify_reason") for p in people if p.get("channel") == worst_ch
+                   and p.get("qualified") is False and p.get("disqualify_reason")]
+        top = max(set(reasons), key=reasons.count) if reasons else None
+        out.append({"title": f"Only {round(w['qualified'] / w['leads'] * 100)}% of {label(worst_ch)} leads qualify",
+                    "detail": f"Most common reason: {top}." if top else "No reason recorded for the rest."})
+    none = [d for d in deals if d.get("status") == "open" and not (d.get("next_step") or "").strip()]
+    if none:
+        names = [d["name"] for d in none]
+        out.append({"title": f"{len(none)} open deal{'s have' if len(none) > 1 else ' has'} no next step",
+                    "detail": f"{', '.join(names)}, {money_fmt(sum(int(d['value_minor']) for d in none))} together."})
+    return out
+
+
+def b2c_insights(funnel_steps: list, channels: list) -> list:
+    out = []
+    pairs = [(a, b) for a, b in zip(funnel_steps, funnel_steps[1:]) if a["count"] and b["count"] is not None]
+    if pairs:
+        a, b = max(pairs, key=lambda p: 1 - p[1]["count"] / p[0]["count"])
+        lost = 1 - b["count"] / a["count"]
+        out.append({"title": f"{round(lost * 100)}% drop between {a['label'].lower()} and {b['label'].lower()}",
+                    "detail": "The biggest drop in your funnel this month."})
+    cpc = [c for c in channels if c.get("cost_per_customer")]
+    if len(cpc) >= 2:
+        hi = max(cpc, key=lambda c: c["cost_per_customer"]["minor"])
+        lo = min(cpc, key=lambda c: c["cost_per_customer"]["minor"])
+        out.append({"title": f"{hi['label']} costs the most per customer",
+                    "detail": f"{hi['cost_per_customer']['display']} per customer, against {lo['cost_per_customer']['display']} on {lo['label']}."})
+    return out

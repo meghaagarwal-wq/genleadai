@@ -37,9 +37,9 @@ export default function TodayTab({ view, openRecords, ctx }) {
           ⚑ {data.flags.map((f) => `${f.deal}: ${f.flag}`).join(' · ')}</p>}
       </Card>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 mb-8">
-        <KeyNumber label="Marketing return" m={k.marketing_return} to="/app/founder/channels" testid="key-marketing-return"
+        <KeyNumber label="Marketing return" m={k.marketing_return} sub={data.spend.display ? `${data.spend.display} spent this month` : null} to="/app/founder/channels" testid="key-marketing-return"
           onOpen={() => openRecords({ ref: 'revenue', title: 'Revenue behind marketing return' })} />
-        <KeyNumber label="Likely from open deals" m={k.likely_value} to="/app/founder/pipeline" testid="key-likely"
+        <KeyNumber label={view === 'b2c' ? 'Likely from waiting revenue' : 'Likely from open deals'} m={k.likely_value} sub={data.open_pipeline.display ? `${data.open_pipeline.display} open in total` : null} to="/app/founder/pipeline" testid="key-likely"
           onOpen={() => openRecords({ ref: 'likely_value', title: 'Likely value of open deals' })} />
         {k.cash_runway.visible && <KeyNumber label="Cash and runway" m={k.cash_runway} testid="key-cash" />}
         <KeyNumber label="Delivery at risk" m={k.delivery} testid="key-delivery" />
