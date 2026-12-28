@@ -36,6 +36,9 @@ def _month_name(ctx) -> str:
 @router.get("/context")
 def context(tenant: dict = Depends(VIEW)):
     ctx = svc.Ctx(tenant)
+    if ctx.is_demo and not repo.find_one(ctx.tenant_id, "fd_targets", {"month": ctx.today.strftime("%Y-%m")}):
+        from services.metrics import demo_seed
+        demo_seed.seed(ctx.today)  # sample data follows the calendar; demo workspace only
     role = tenant.get("_member_role", "member")
     return {"role": role, "mode": ctx.mode, "view": ctx.view, "currency": ctx.currency, "is_demo": ctx.is_demo,
             "settings": ctx.settings, "today": ctx.today.isoformat(),
@@ -121,14 +124,21 @@ def _decisions(ctx, res) -> list:
     data = res["data"]
     states = {s["key"]: s for s in repo.find(ctx.tenant_id, "fd_decision_state")}
     out = []
-    for d in calc.stuck_deals(data["deals"], data["acts"], ctx.today.isoformat()):
-        acts = sorted([a for a in data["acts"] if a.get("deal_id") == d["source_id"]], key=lambda a: a["_local_date"])
-        last = acts[-1] if acts else None
+    acts_by: dict = {}
+    for a in sorted(data["acts"], key=lambda a: a.get("_local_date") or ""):
+        acts_by.setdefault(a.get("deal_id"), []).append(a)
+    stuck = {d["source_id"]: d for d in calc.stuck_deals(data["deals"], data["acts"], ctx.today.isoformat())}
+    for d in data["deals"]:
+        if d.get("status") != "open":
+            continue
+        last = (acts_by.get(d["source_id"]) or [None])[-1]
         if last and last.get("direction") == "inbound":
             waited = (ctx.today - date.fromisoformat(last["_local_date"])).days
             title, reason = f"{d['name']} is waiting for your reply", f"Their last message has waited {waited} days."
+        elif d["source_id"] in stuck:
+            title, reason = f"{d['name']} needs a next step", "; ".join(stuck[d["source_id"]]["_reasons"]).capitalize() + "."
         else:
-            title, reason = f"{d['name']} needs a next step", "; ".join(d["_reasons"]).capitalize() + "."
+            continue
         out.append({"key": f"deal:{d['source_id']}", "kind": "deal", "title": title, "reason": reason,
                     "money": money(int(d["value_minor"]), ctx.currency), "stage": d.get("stage"),
                     "expected": d.get("expected_close"), "contact_email": d.get("lead_email"),
@@ -205,7 +215,9 @@ async def act_on_decision(body: DecisionAction, tenant: dict = Depends(ADMIN), u
         raise HTTPException(400, "action must be approve or snooze")
     if ctx.is_demo:
         raise HTTPException(409, "Sample data: nothing is sent from the demo workspace.")
-    decision = next((d for d in _decisions(ctx, svc.compute(ctx)) if d["key"] == body.key), None)
+    from starlette.concurrency import run_in_threadpool
+    decisions = await run_in_threadpool(lambda: _decisions(ctx, svc.compute(ctx)))
+    decision = next((d for d in decisions if d["key"] == body.key), None)
     if not decision:
         raise HTTPException(404, "Decision not found")
     email = (decision.get("contact_email") or "").lower()

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import api from '../../../config/api';
 
 export const V = {
@@ -95,8 +95,29 @@ export function useFounder(path, view) {
   return { ...state, reload: load };
 }
 
+function useDialogKeys(open, onClose, ref) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const before = document.activeElement;
+    ref.current?.focus();
+    const onKey = (e) => {
+      if (e.key === 'Escape') { onClose(); return; }
+      if (e.key !== 'Tab' || !ref.current) return;
+      const items = ref.current.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); before?.focus?.(); };
+  }, [open, onClose, ref]);
+}
+
 export function RecordsDrawer({ open, onClose, view }) {
   const [data, setData] = useState(null);
+  const panel = useRef(null);
+  useDialogKeys(open, onClose, panel);
   useEffect(() => {
     if (!open) return;
     setData(null);
@@ -116,7 +137,7 @@ export function RecordsDrawer({ open, onClose, view }) {
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={open.title}>
       <button type="button" className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.35)' }} onClick={onClose}
         aria-label="Close" data-testid="records-drawer-backdrop" />
-      <div data-testid="records-drawer" className="relative h-full w-full max-w-3xl overflow-y-auto p-6"
+      <div ref={panel} tabIndex={-1} data-testid="records-drawer" className="relative h-full w-full max-w-3xl overflow-y-auto p-6 outline-none"
         style={{ background: V.bg, color: V.ink }}>
         <div className="flex items-start justify-between gap-4">
           <div>

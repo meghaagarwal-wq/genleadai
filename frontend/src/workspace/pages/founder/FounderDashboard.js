@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { NavLink, Navigate, useParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { NavLink, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import api from '../../../config/api';
 import { RecordsDrawer, V, Loading, ErrorBox } from './ui';
 import TodayTab from './TodayTab';
@@ -27,10 +27,14 @@ export default function FounderDashboard() {
   const { tab = 'today' } = useParams();
   const [ctx, setCtx] = useState(null);
   const [error, setError] = useState(null);
-  const [view, setView] = useState(null);
+  const [params, setParams] = useSearchParams();
   const [records, setRecords] = useState(null);
+  const closeRecords = useCallback(() => setRecords(null), []);
+  const stored = params.get('view') || sessionStorage.getItem('fd_view');
+  const view = ctx?.mode === 'hybrid' ? (['combined', 'b2b', 'b2c'].includes(stored) ? stored : 'combined') : null;
+  const setView = (v) => { sessionStorage.setItem('fd_view', v); setParams({ view: v }, { replace: true }); };
   useEffect(() => {
-    api.get('/api/founder/context').then((r) => { setCtx(r.data); setView(r.data.mode === 'hybrid' ? 'combined' : null); })
+    api.get('/api/founder/context').then((r) => setCtx(r.data))
       .catch((e) => setError(e.response?.data?.detail || e.message));
   }, []);
   if (error) return <div className="p-6"><ErrorBox error={error} testid="founder-error" /></div>;
@@ -45,7 +49,7 @@ export default function FounderDashboard() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <nav className="flex flex-wrap gap-1" aria-label="Founder dashboard tabs">
           {ctx.tabs.map((t) => (
-            <NavLink key={t} to={`/app/founder/${t}`} data-testid={`founder-tab-${t}`}
+            <NavLink key={t} to={`/app/founder/${t}${view ? `?view=${view}` : ''}`} data-testid={`founder-tab-${t}`}
               className="rounded-full px-4 py-1.5 text-sm transition-colors"
               style={({ isActive }) => ({ background: isActive ? V.primary : 'transparent', color: isActive ? 'var(--theme-bg)' : V.muted, border: `1px solid ${isActive ? V.primary : V.line}` })}>
               {LABELS[t]}
@@ -64,7 +68,7 @@ export default function FounderDashboard() {
       </div>
       <SetupBanner ctx={ctx} />
       <Page view={view} ctx={ctx} openRecords={setRecords} />
-      <RecordsDrawer open={records} view={view} onClose={() => setRecords(null)} />
+      <RecordsDrawer open={records} view={view} onClose={closeRecords} />
     </div>
   );
 }

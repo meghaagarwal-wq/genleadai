@@ -209,6 +209,7 @@ def compute(ctx: Ctx, period: Optional[dict] = None) -> dict:
                          "spend": money(sp_m, ctx.currency) if sp_m is not None else None,
                          "leads": len(people_by_ch.get(ch, [])), "customers": rv.get("sales", 0),
                          "return": ret, "return_display": ratio_display(ret),
+                         "ratio_exact": (rev_m / sp_m) if sp_m else None,
                          "scalable": ch not in calc.NON_SCALABLE or ch in ctx.settings["scalable_channels"]})
         refs[f"channel:{ch}:revenue"] = {"rows": rv.get("records", []), "amount_key": "_amt", "total": rev_m}
         refs[f"channel:{ch}:spend"] = {"rows": sp.get("records", []), "amount_key": "amount_minor", "total": sp_m or 0}

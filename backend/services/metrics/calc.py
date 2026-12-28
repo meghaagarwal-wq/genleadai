@@ -242,8 +242,10 @@ def qualify_rate(people: list) -> dict:
 
 def simulate_move(from_ch: dict, to_ch: dict, amount_minor: int) -> Optional[int]:
     """Estimated: moved spend earns half the destination's current return; source loses its average return."""
-    if from_ch.get("return") is None or to_ch.get("return") is None or amount_minor <= 0:
+    fr = from_ch.get("ratio_exact", from_ch.get("return"))
+    to = to_ch.get("ratio_exact", to_ch.get("return"))
+    if fr is None or to is None or amount_minor <= 0:
         return None
-    gain = Decimal(amount_minor) * Decimal(str(to_ch["return"])) * Decimal("0.5")
-    loss = Decimal(amount_minor) * Decimal(str(from_ch["return"]))
+    gain = Decimal(amount_minor) * Decimal(str(to)) * Decimal("0.5")
+    loss = Decimal(amount_minor) * Decimal(str(fr))
     return _q(gain - loss)

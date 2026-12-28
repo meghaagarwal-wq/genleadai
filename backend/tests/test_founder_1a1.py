@@ -323,3 +323,29 @@ def test_demo_rows_never_appear_in_real_workspace(cleanup):
     cleanup.append(t["id"])
     repo.upsert_many(t["id"], "fd_deals", [{**_deal(1, 5.0), "is_demo": True}])
     assert svc.compute(_ctx(t))["revenue"]["value"] is None
+
+
+# ── fixes after iteration 182 ───────────────────────────────────────
+def test_waiting_for_reply_deal_is_a_decision_even_if_not_stuck(cleanup):
+    t = _tenant()
+    cleanup.append(t["id"])
+    repo.upsert_many(t["id"], "fd_deals", [_deal(1, 8.0, "open", prob=0.8, exp="2026-12-29", next_step="Send terms")])
+    repo.upsert_many(t["id"], "fd_deal_activities", [{"source": "csv:activities", "source_id": "a1", "deal_id": "d1",
+                                                      "type": "email", "direction": "inbound", "date": "2026-12-24"}])
+    ds = founder._decisions(_ctx(t), svc.compute(_ctx(t)))
+    assert ds[0]["title"] == "Deal 1 is waiting for your reply" and "2 days" in ds[0]["reason"]
+
+
+def test_budget_move_uses_unrounded_returns():
+    meta = {"return": 0.67, "ratio_exact": 1.2 / 1.8}
+    linkedin = {"return": 11.45, "ratio_exact": 12.6 / 1.1}
+    est = calc.simulate_move(meta, linkedin, int(0.9 * L))
+    assert fmt(est, "INR") == "₹4.6 L"
+
+
+def test_undone_import_leaves_sync_status(cleanup):
+    t = _tenant()
+    cleanup.append(t["id"])
+    b = csv_import.commit(t["id"], "deals", csv_import.parse("deals", DEALS_CSV, None, "YYYY-MM-DD", "INR"), "o", "a.csv")
+    csv_import.undo(t["id"], b["id"])
+    assert "CSV: deals" not in checks.freshness(repo.find(t["id"], "fd_sync_runs"))

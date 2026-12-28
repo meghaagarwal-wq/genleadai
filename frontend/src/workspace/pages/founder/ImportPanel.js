@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import api from '../../../config/api';
 import { Card, V } from './ui';
@@ -15,6 +15,7 @@ export function ImportPanel({ imports, onChanged }) {
   const [mapping, setMapping] = useState(null);
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
+  const fileRef = useRef(null);
   useEffect(() => { setMapping(null); setPreview(null); }, [kind, file]);
   const form = () => {
     const f = new FormData();
@@ -25,9 +26,9 @@ export function ImportPanel({ imports, onChanged }) {
   const run = async (path) => {
     setBusy(true);
     try {
-      const r = await api.post(`/api/founder/import/${path}`, form());
+      const r = await api.post(`/api/founder/import/${path}`, form(), { headers: { 'Content-Type': 'multipart/form-data' } });
       if (path === 'preview') { setPreview(r.data); setMapping(r.data.mapping); }
-      else { toast.success(`Imported: ${r.data.created} new, ${r.data.updated} updated, ${r.data.errors} rows skipped`); setPreview(null); setFile(null); onChanged(); }
+      else { toast.success(`Imported: ${r.data.created} new, ${r.data.updated} updated, ${r.data.errors} rows skipped`); setPreview(null); setFile(null); if (fileRef.current) fileRef.current.value = ''; onChanged(); }
     } catch (e) { toast.error(e.response?.data?.detail || 'Import failed'); } finally { setBusy(false); }
   };
   const undo = async (id) => {
@@ -44,7 +45,7 @@ export function ImportPanel({ imports, onChanged }) {
           {Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         <label>Dates <select value={fmt} onChange={(e) => setFmt(e.target.value)} data-testid="import-date-format" className="ml-1 rounded px-2 py-1" style={field}>
           {FORMATS.map((f) => <option key={f}>{f}</option>)}</select></label>
-        <input type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] || null)} data-testid="import-file" aria-label="CSV file" />
+        <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] || null)} data-testid="import-file" aria-label="CSV file" />
         <button type="button" disabled={!file || busy} onClick={() => run('preview')} data-testid="import-preview" className="rounded-full px-4 py-1.5 disabled:opacity-50" style={{ border: `1px solid ${V.line}` }}>Preview</button>
       </div>
       {preview && (

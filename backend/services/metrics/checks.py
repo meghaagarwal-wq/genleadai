@@ -13,6 +13,8 @@ def freshness(sync_runs: list, now: Optional[datetime] = None) -> dict:
     now = now or datetime.now(timezone.utc)
     out: dict = {}
     for r in sorted(sync_runs, key=lambda x: x.get("finished") or x.get("started") or ""):
+        if r.get("result") == "undone":
+            continue
         s = out.setdefault(r["source"], {"source": r["source"], "last_good": None, "last_result": None,
                                          "last_error": None, "kind": r.get("kind", "connector")})
         s["last_result"] = r.get("result")

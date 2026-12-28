@@ -45,9 +45,9 @@ function Definitions({ metrics, onChanged }) {
   );
 }
 
-function Settings({ settings, onChanged }) {
+function Settings({ settings, onChanged, today }) {
   const [tz, setTz] = useState(settings.timezone);
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState((today || '').slice(0, 7));
   const [amount, setAmount] = useState('');
   const post = async (body, ok) => {
     try { await api.post('/api/founder/settings', body); toast.success(ok); onChanged(); }
@@ -130,7 +130,7 @@ export default function SourcesTab({ ctx }) {
             {s.last_error && <span style={{ color: V.coral }}> · ⚠ {s.last_error}</span>}
           </li>))}</ul>
       </Card>
-      <Settings settings={data.settings} onChanged={reload} />
+      <Settings settings={data.settings} onChanged={reload} today={ctx.today} />
       <ImportPanel imports={data.imports} onChanged={reload} />
     </div>
   );

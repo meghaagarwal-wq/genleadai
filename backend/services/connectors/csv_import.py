@@ -243,4 +243,5 @@ def undo(tenant_id: str, batch_id: str) -> Optional[dict]:
     if prior:
         repo.restore(tenant_id, batch["collection"], prior["prior"])
     repo.update(tenant_id, "fd_import_batches", {"id": batch_id}, {"status": "undone", "undone_at": repo.now_iso()})
+    repo.update(tenant_id, "fd_sync_runs", {"id": batch_id}, {"result": "undone"})
     return {"batch_id": batch_id, "removed": removed, "restored": len(prior["prior"]) if prior else 0}
