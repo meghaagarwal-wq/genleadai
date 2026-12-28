@@ -2128,3 +2128,7 @@ Supersedes the earlier B8–B19 list where overlapping. Data must stay consisten
 User asked to rebuild /aria-demo as a generic founder SSOT (no real/named companies; "Your Company", "Company A…"). Choices: keep old personalised demo at /aria-demo/personalised; keep only "Book a walkthrough" from old header buttons; currency = symbol only; build all steps in one go.
 Status: all 7 steps built and tested (iteration_180/181).
 Backlog ideas: shared filter bar (segment/owner), mobile-friendly stage move on board cards (drawer select exists), richer Marketing (spend/CAC), real CRM connector (HubSpot/Pipedrive) feeding the same metrics.
+
+
+## Founder dashboard (Dec 2026)
+See memory/founder_dashboard_plan.md (plan + user answers) and memory/CHANGELOG.md (built). Status: 1A-1 + 1A-2 done; Phase 2 next (needs user's 'continue'); WhatsApp strict consent for existing journeys awaits user's yes.

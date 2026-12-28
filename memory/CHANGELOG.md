@@ -1368,3 +1368,13 @@ panel with Google Ads / Apollo / Serper / Website Pixel cards.
 - calc.stuck_insights / b2c_insights; POST /api/founder/channels/whatif (not saved); cost per customer; losing-channel decision
 - Sources disagreements computed per segment (fixes combined-view comparison bug)
 - Still later phases: Journey (1A-2), Email report (2), Business (3); B2C decisions needing store/inventory/refund data (3)
+
+## 2026-12-28 — 1A-2 done (commit 2bd2b74)
+- services/journey_rules.py: on_reply (person + company pause by CRM company / business domain; free-mail + reserved test domains never group), OOO ignored, "no" -> stop_all_channels (opt out, cancel journey steps, stop campaigns, phone blocklist), colleagues paused needs_review
+- touchpoint_engine: email uses can_send_email (B2B), LinkedIn/call -> pt_tasks status task_created, founder_dashboard origin email/WhatsApp -> pending_outreach awaiting_owner_approval, strict WhatsApp consent when tenant.settings.whatsapp_consent_strict or founder journeys
+- GET /api/touchpoints/whatsapp-consent-preview (master admin). Preview env: ten_demo 29 of 29 leads with WhatsApp steps would stop. NOT enabled for existing journeys (waiting for user's yes)
+- inbound_reply._process_inbound calls on_reply; return has "journey"
+- Founder Journey tab (/app/founder/journey, B2B/hybrid only): board (6 ARIA stages, fd_journey_state, CRM never changed) + read-only JourneyFlowchart reuse + Start journey
+- Today badge per view; B2C Ordered shows new vs repeat
+- Tests: tests/test_journey_rules_1a2.py (18). Pre-existing failures in test_iter118/test_iter29 unchanged (fail with change stashed too)
+- NEXT: Phase 2 (snapshots daily, email reports, Monday plan, early warnings, decision log, forecast record) — wait for "continue"
