@@ -22,7 +22,7 @@ function Funnel({ steps, tracked, note, title }) {
       {tracked === false && <p className="text-sm" style={{ color: V.muted }}>Stage changes are not tracked yet. Import deal stage history to fill this in.</p>}
       <div className="mt-3 space-y-2">{steps.map((s) => (
         <div key={s.stage} data-testid={`funnel-${s.stage}`}>
-          <div className="flex justify-between text-sm"><span>{s.label || STAGE[s.stage] || s.stage}</span><strong>{s.count == null ? 'not tracked' : s.count.toLocaleString('en-IN')}</strong></div>
+          <div className="flex justify-between text-sm"><span>{s.label || STAGE[s.stage] || s.stage}</span><strong>{s.count == null ? 'not tracked' : s.count.toLocaleString('en-IN')}{s.repeat ? <span className="ml-1 font-normal text-xs" style={{ color: V.muted }}>({s.new.toLocaleString('en-IN')} new, {s.repeat} repeat)</span> : null}</strong></div>
           <div className="h-2 rounded-full" style={{ background: V.line }}>
             <div className="h-2 rounded-full" style={{ width: `${s.count == null ? 0 : Math.max(2, (s.count / top) * 100)}%`, background: V.primary }} /></div>
         </div>))}</div>

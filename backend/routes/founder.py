@@ -34,8 +34,8 @@ def _month_name(ctx) -> str:
 
 # ── context + settings ─────────────────────────────────────────────
 @router.get("/context")
-def context(tenant: dict = Depends(VIEW)):
-    ctx = svc.Ctx(tenant)
+def context(view: Optional[str] = None, tenant: dict = Depends(VIEW)):
+    ctx = svc.Ctx(tenant, view)
     if ctx.is_demo and not repo.find_one(ctx.tenant_id, "fd_targets", {"month": ctx.today.strftime("%Y-%m")}):
         from services.metrics import demo_seed
         demo_seed.seed(ctx.today)  # sample data follows the calendar; demo workspace only
@@ -43,7 +43,8 @@ def context(tenant: dict = Depends(VIEW)):
     count = len(_decisions(ctx, svc.compute(ctx))) if ctx.settings["enabled"] else 0
     return {"role": role, "decisions_count": count, "mode": ctx.mode, "view": ctx.view, "currency": ctx.currency, "is_demo": ctx.is_demo,
             "settings": ctx.settings, "today": ctx.today.isoformat(),
-            "tabs": ["today", "channels", "pipeline"] + (["sources"] if role in ("owner", "admin") else []),
+            "tabs": ["today", "channels", "pipeline"] + (["journey"] if ctx.mode in ("b2b", "hybrid") else [])
+            + (["sources"] if role in ("owner", "admin") else []),
             "can_edit": role in ("owner", "admin"), "can_export_all": role == "owner"}
 
 
@@ -379,6 +380,7 @@ def _pipeline_b2c(ctx, res) -> dict:
     month = ctx.today.strftime("%Y-%m")
     totals = {t["metric"]: t.get("count") for t in data["source_totals"] if t.get("period") == month}
     orders = len({t["source_id"] for t in res["rc"]["records"] if t.get("kind") == "order"})
+    repeat = next((c["customers"] for c in res["channels"] if c["channel"] == calc.EXISTING), 0)
     counts = {"leads": res["leads"]["value"], "added_to_cart": totals.get("added_to_cart"),
               "started_checkout": totals.get("started_checkout"), "ordered": orders if data["tx"] else None}
     steps = [{"stage": k, "label": lbl, "count": counts[k]} for k, lbl in B2C_STEPS]
@@ -390,7 +392,7 @@ def _pipeline_b2c(ctx, res) -> dict:
                          "value": money(int(d["value_minor"]), ctx.currency), "probability": d.get("probability"),
                          "likely": money(d["_likely_minor"], ctx.currency), "expected": d.get("expected_close")}
                         for d in waiting],
-            "funnel": [{**x, "count": x["count"]} for x in steps],
+            "funnel": [{**x, **({"repeat": repeat, "new": orders - repeat} if x["stage"] == "ordered" else {})} for x in steps],
             "funnel_note": None if all(x["count"] is not None for x in steps) else
             "Cart and checkout counts are not tracked yet. Import your store's funnel totals as 'Your tools' own totals'.",
             "insights": calc.b2c_insights([x for x in steps if x["count"] is not None], res["channels"])}
@@ -450,6 +452,123 @@ def _disagreements(ctx, res) -> list:
         if r["metric"] == "revenue":
             r["source_display"], r["aria_display"] = fmt(r["source_total"], ctx.currency), fmt(r["aria_total"], ctx.currency)
     return out
+
+
+# ── Journey (B2B + hybrid only) ────────────────────────────────────
+JOURNEY_STAGES = ["Not started", "In journey", "Replied", "Meeting booked", "Paused", "Stopped"]
+
+
+def _journey_ctx(tenant, view):
+    ctx = svc.Ctx(tenant, view)
+    if ctx.mode == "b2c" or ctx.view == "b2c":
+        raise HTTPException(404, "The Journey tab is for B2B and hybrid workspaces.")
+    return ctx
+
+
+def _accounts(ctx) -> dict:
+    from services import journey_rules as jr
+    accts: dict = {}
+    for lead in db["leads"].find({"tenant_id": ctx.tenant_id}, {"_id": 0, "id": 1, "name": 1, "company": 1,
+                                                                 "company_name": 1, "email": 1, "opted_out": 1}).limit(2000):
+        comp = jr._norm_company(lead.get("company") or lead.get("company_name"))
+        key = f"c:{comp}" if comp else (f"d:{jr.business_domain(lead.get('email'))}" if jr.business_domain(lead.get("email"))
+                                       else f"l:{lead['id']}")
+        name = lead.get("company") or lead.get("company_name") or (key[2:] if key.startswith("d:") else
+                                                                   lead.get("name") or lead.get("email"))
+        a = accts.setdefault(key, {"key": key, "name": name, "lead_ids": [], "contacts": 0})
+        a["lead_ids"].append(lead["id"])
+        a["contacts"] += 1
+    return accts
+
+
+@router.get("/journey")
+def journey(view: Optional[str] = None, tenant: dict = Depends(VIEW)):
+    from services import journey_rules as jr
+    ctx = _journey_ctx(tenant, view)
+    accts = _accounts(ctx)
+    states = {s["key"]: s for s in repo.find(ctx.tenant_id, "fd_journey_state")}
+    deals = svc.load(ctx)["deals"]
+    deal_by: dict = {}
+    for d in deals:
+        if d.get("status") == "open":
+            k = jr._norm_company(d.get("company") or d.get("name"))
+            deal_by[k] = deal_by.get(k, 0) + int(d["value_minor"])
+    rows = list(db["lead_touchpoint_log"].find({"tenant_id": ctx.tenant_id, "status": {"$in": [
+        "pending", "paused", "awaiting_approval", "sent", "task_created", "cancelled"]}},
+        {"_id": 0, "lead_id": 1, "status": 1, "channel": 1, "scheduled_for": 1, "touchpoint_index": 1,
+         "needs_review": 1, "pause_reason": 1}))
+    by_lead: dict = {}
+    for r in rows:
+        by_lead.setdefault(r["lead_id"], []).append(r)
+    out = []
+    for a in accts.values():
+        steps = [r for lid in a["lead_ids"] for r in by_lead.get(lid, [])]
+        if not steps and a["key"] not in states:
+            continue
+        pending = sorted([r for r in steps if r["status"] == "pending"], key=lambda r: str(r.get("scheduled_for")))
+        st = {r["status"] for r in steps}
+        derived = ("Stopped" if st and st <= {"cancelled", "sent", "task_created"} and "cancelled" in st else
+                   "Paused" if "paused" in st else "In journey" if pending or "awaiting_approval" in st else "Not started")
+        nxt = pending[0] if pending else None
+        value = deal_by.get(a["key"][2:]) if a["key"].startswith("c:") else None
+        out.append({"key": a["key"], "name": a["name"], "contacts": a["contacts"],
+                    "stage": (states.get(a["key"]) or {}).get("stage") or derived, "derived_stage": derived,
+                    "next_step": {"channel": nxt["channel"], "due": nxt.get("scheduled_for"),
+                                  "step": (nxt.get("touchpoint_index") or 0) + 1} if nxt else None,
+                    "awaiting_approval": sum(1 for r in steps if r["status"] == "awaiting_approval"),
+                    "needs_review": any(r.get("needs_review") for r in steps),
+                    "deal_value": money(value, ctx.currency) if value else None})
+    out.sort(key=lambda x: -((x["deal_value"] or {}).get("minor") or 0))
+    in_j = sum(1 for x in out if x["stage"] == "In journey")
+    review = sum(1 for x in out if x["needs_review"])
+    title = (f"{review} account{'s' if review != 1 else ''} paused for review" if review else
+             f"{in_j} account{'s are' if in_j != 1 else ' is'} in a journey" if out else "No accounts in a journey yet")
+    return {"title": title, "stages": JOURNEY_STAGES, "accounts": out[:300], "is_demo": ctx.is_demo,
+            "note": "Moving an account here changes only ARIA's journey stage. Your CRM deal stage is never changed."}
+
+
+class JourneyStageIn(BaseModel):
+    key: str
+    stage: str
+
+
+@router.post("/journey/stage")
+def journey_stage(body: JourneyStageIn, view: Optional[str] = None, tenant: dict = Depends(ADMIN)):
+    ctx = _journey_ctx(tenant, view)
+    if body.stage not in JOURNEY_STAGES:
+        raise HTTPException(400, "Unknown stage")
+    if body.key not in _accounts(ctx):
+        raise HTTPException(404, "Account not found")
+    repo.update(ctx.tenant_id, "fd_journey_state", {"key": body.key}, {"key": body.key, "stage": body.stage,
+                                                                       "updated_at": repo.now_iso()}, upsert=True)
+    return {"ok": True, "crm_changed": False}
+
+
+class JourneyStartIn(BaseModel):
+    key: str
+
+
+@router.post("/journey/start")
+def journey_start(body: JourneyStartIn, view: Optional[str] = None, tenant: dict = Depends(ADMIN)):
+    from routes.touchpoint_engine import instantiate_for_lead
+    ctx = _journey_ctx(tenant, view)
+    acct = _accounts(ctx).get(body.key)
+    if not acct:
+        raise HTTPException(404, "Account not found")
+    started = 0
+    for lid in acct["lead_ids"]:
+        lead = db["leads"].find_one({"tenant_id": ctx.tenant_id, "id": lid}, {"_id": 0})
+        if not lead or lead.get("opted_out"):
+            continue
+        n = instantiate_for_lead(ctx.tenant_id, lead)
+        if n:
+            db["lead_touchpoint_log"].update_many({"tenant_id": ctx.tenant_id, "lead_id": lid, "status": "pending",
+                                                   "origin": {"$exists": False}}, {"$set": {"origin": "founder_dashboard"}})
+            started += 1
+    if not started:
+        raise HTTPException(409, "No journey map yet, the contacts already have a journey, or they opted out.")
+    return {"ok": True, "contacts_started": started,
+            "note": "Emails and WhatsApp messages wait for your approval. LinkedIn and calls become tasks."}
 
 
 class DefinitionIn(BaseModel):

@@ -28,6 +28,7 @@ UNIQUE_KEYS = {
     "fd_reconciliations": ["tenant_id", "metric", "source", "period"],
     "fd_settings": ["tenant_id"],
     "fd_decision_state": ["tenant_id", "key"],
+    "fd_journey_state": ["tenant_id", "key"],
 }
 PLAIN = ["fd_sync_runs", "fd_import_batches", "fd_import_undo"]
 DATA_COLLECTIONS = ["fd_ad_spend_daily", "fd_channel_costs", "fd_deals", "fd_deal_stage_history",

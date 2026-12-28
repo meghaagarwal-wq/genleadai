@@ -293,6 +293,14 @@ async def _process_inbound(
         prior_summary=profile.get("summary", ""),
     )
 
+    # 4b) Journey rules: pause the person + company on reply; a "no" stops every channel.
+    try:
+        from services.journey_rules import on_reply
+        journey_effect = on_reply(tenant_id, lead, reply_text, qualification.get("intent"))
+    except Exception as e:  # noqa: BLE001
+        logger.warning("journey on_reply failed: %s", e)
+        journey_effect = {"action": "error"}
+
     # 5) Draft ARIA's next move — but DO NOT auto-send.
     drafted = await _draft_aria_reply(tenant_id, lead_id, channel, reply_text)
     queued_draft = False
@@ -371,6 +379,7 @@ async def _process_inbound(
         "channel": channel,
         "stage_changed_to": "replied" if prior_stage != "replied" else None,
         "qualification": qualification,
+        "journey": journey_effect,
         "drafted": queued_draft,
         "auto_dispatched": auto_dispatched,
         "auto_approve_reason": auto_reason,

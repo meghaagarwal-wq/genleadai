@@ -29,7 +29,8 @@ from pydantic import BaseModel
 
 from deps import db
 from routes.tenants import get_active_tenant
-from routes.compliance import can_send_outbound
+from routes.compliance import can_send_email, can_send_outbound
+from services import journey_rules
 
 # leads_collection is used by branch handler to tag leads on keyword match
 try:
@@ -356,8 +357,16 @@ async def _send_one(row: dict) -> dict:
         log_col.update_one({"id": row["id"]}, {"$set": {"status": "failed", "fired_at": _now_iso(), "error": "missing_tenant_or_lead"}})
         return {"ok": False, "error": "missing_tenant_or_lead"}
 
-    # Compliance gate
-    gate = can_send_outbound(tenant_id, lead, channel=row.get("channel"))
+    # Compliance gate: email follows the campaign rule (B2B needs no opt-in), WhatsApp the consent rule.
+    ch = row.get("channel")
+    human = ch in ("linkedin_nudge", "linkedin", "call_reminder", "call", "sdr_call")
+    if human:
+        gate = {"allow": not lead.get("opted_out"), "reason": "opted_out" if lead.get("opted_out") else "ok"}
+    else:
+        gate = can_send_email(lead) if ch == "email" else can_send_outbound(tenant_id, lead, channel=ch)
+    if gate["allow"] and ch == "whatsapp" and journey_rules.whatsapp_strict(tenant_id, row) \
+            and not journey_rules.has_whatsapp_consent(lead):
+        gate = {"allow": False, "reason": "no_explicit_whatsapp_consent"}
     if not gate["allow"]:
         log_col.update_one({"id": row["id"]}, {"$set": {"status": "skipped", "fired_at": _now_iso(), "skip_reason": gate["reason"]}})
         return {"ok": False, "error": f"skipped:{gate['reason']}"}
@@ -378,6 +387,16 @@ async def _send_one(row: dict) -> dict:
     # Render copy
     rendered = await _render_with_claude(tenant, lead, row) or _heuristic_render(tenant, lead, row)
 
+    # Founder-dashboard journeys: every email and WhatsApp waits in the approval queue.
+    if row.get("origin") == "founder_dashboard" and row.get("channel") in ("email", "whatsapp"):
+        ins = db["pending_outreach"].insert_one({
+            "tenant_id": tenant_id, "lead_id": lead_id, "channel": row["channel"], "status": "awaiting_owner_approval",
+            "subject": f"Following up, {lead.get('name') or ''}".strip(", "), "body": rendered,
+            "source": "founder_journey", "touchpoint_log_id": row["id"], "created_at": _now_iso()})
+        log_col.update_one({"id": row["id"]}, {"$set": {"status": "awaiting_approval", "fired_at": _now_iso(),
+                                                        "approval_id": str(ins.inserted_id), "message_sent": rendered}})
+        return {"ok": True, "awaiting_approval": str(ins.inserted_id)}
+
     channel = row.get("channel", "whatsapp")
     try:
         if channel == "whatsapp":
@@ -397,12 +416,19 @@ async def _send_one(row: dict) -> dict:
                 return {"ok": False, "error": "no_email"}
             await _send_email(tenant, email, lead.get("name") or "there", rendered, row)
         else:
-            # call_reminder + linkedin_nudge — log as alert for the human to act on
-            db["aria_alerts"].insert_one({
-                "tenant_id": tenant_id, "lead_id": lead_id, "kind": f"{channel}_alert",
-                "summary": f"Aria recommends {channel} for {lead.get('name')}: {rendered[:200]}",
-                "created_at": _now_iso(), "read": False,
+            # LinkedIn + SDR call steps become a task for a person. Never sent automatically.
+            task_id = f"ptt_{uuid.uuid4().hex[:12]}"
+            kind = "LinkedIn" if "linkedin" in channel else "Call"
+            db["pt_tasks"].insert_one({
+                "id": task_id, "tenant_id": tenant_id, "lead_id": lead_id, "status": "open", "priority": "normal",
+                "title": f"{kind}: {lead.get('name') or 'lead'} (journey step {row.get('touchpoint_index', 0) + 1})",
+                "owner": lead.get("owner") or "Unassigned", "due_date": _now_iso()[:10], "channel": channel,
+                "suggested_message": rendered, "source_trigger": "journey", "touchpoint_log_id": row["id"],
+                "created_at": _now_iso(), "updated_at": _now_iso(),
             })
+            log_col.update_one({"id": row["id"]}, {"$set": {"status": "task_created", "fired_at": _now_iso(),
+                                                            "task_id": task_id, "message_sent": rendered}})
+            return {"ok": True, "task_created": task_id}
 
         log_col.update_one(
             {"id": row["id"]},
@@ -558,3 +584,11 @@ async def http_instantiate(payload: InstantiatePayload, tenant: dict = Depends(g
         raise HTTPException(status_code=404, detail="Lead not found")
     n = instantiate_for_lead(tenant["id"], lead)
     return {"status": "ok", "scheduled": n}
+
+
+@router.get("/whatsapp-consent-preview")
+async def whatsapp_consent_preview(current_user: dict = Depends(__import__("deps").get_current_user)):
+    """Master admin: how many leads would stop if explicit WhatsApp consent were enforced, by workspace."""
+    if current_user.get("role") != "master_admin":
+        raise HTTPException(403, "Master admin only.")
+    return {"workspaces": journey_rules.whatsapp_consent_preview(), "enforced": False}

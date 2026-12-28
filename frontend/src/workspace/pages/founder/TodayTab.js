@@ -16,8 +16,9 @@ function KeyNumber({ label, m, sub, to, onOpen, testid }) {
   );
 }
 
-export default function TodayTab({ view, openRecords, ctx }) {
+export default function TodayTab({ view, openRecords, ctx, onCount }) {
   const { loading, data, error, reload } = useFounder('today', view);
+  React.useEffect(() => { if (data && onCount) onCount(data.decisions.length); }, [data, onCount]);
   if (loading) return <Loading testid="today-loading" />;
   if (error) return <ErrorBox error={error} onRetry={reload} testid="today-error" />;
   const k = data.key_numbers;

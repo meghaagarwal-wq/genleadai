@@ -6,9 +6,10 @@ import TodayTab from './TodayTab';
 import ChannelsTab from './ChannelsTab';
 import PipelineTab from './PipelineTab';
 import SourcesTab from './SourcesTab';
+import JourneyTab from './JourneyTab';
 
-const LABELS = { today: 'Today', channels: 'Channels', pipeline: 'Pipeline', sources: 'Sources' };
-const PAGES = { today: TodayTab, channels: ChannelsTab, pipeline: PipelineTab, sources: SourcesTab };
+const LABELS = { today: 'Today', channels: 'Channels', pipeline: 'Pipeline', journey: 'Journey', sources: 'Sources' };
+const PAGES = { today: TodayTab, channels: ChannelsTab, pipeline: PipelineTab, journey: JourneyTab, sources: SourcesTab };
 
 function SetupBanner({ ctx }) {
   if (ctx.settings.timezone_confirmed && ctx.settings.enabled) return null;
@@ -29,17 +30,18 @@ export default function FounderDashboard() {
   const [error, setError] = useState(null);
   const [params, setParams] = useSearchParams();
   const [records, setRecords] = useState(null);
+  const [badge, setBadge] = useState(null);
   const closeRecords = useCallback(() => setRecords(null), []);
   const stored = params.get('view') || sessionStorage.getItem('fd_view');
   const view = ctx?.mode === 'hybrid' ? (['combined', 'b2b', 'b2c'].includes(stored) ? stored : 'combined') : null;
   const setView = (v) => { sessionStorage.setItem('fd_view', v); setParams({ view: v }, { replace: true }); };
   useEffect(() => {
-    api.get('/api/founder/context').then((r) => setCtx(r.data))
+    api.get('/api/founder/context', { params: { view: stored || undefined } }).then((r) => setCtx(r.data))
       .catch((e) => setError(e.response?.data?.detail || e.message));
   }, []);
   if (error) return <div className="p-6"><ErrorBox error={error} testid="founder-error" /></div>;
   if (!ctx) return <div className="p-6"><Loading testid="founder-loading" /></div>;
-  if (!ctx.tabs.includes(tab)) return <Navigate to="/app/founder/today" replace />;
+  if (!ctx.tabs.includes(tab) || (tab === 'journey' && view === 'b2c')) return <Navigate to="/app/founder/today" replace />;
   if (!ctx.settings.enabled && !ctx.can_edit) {
     return <div className="p-6" data-testid="founder-off"><ErrorBox error="The founder dashboard is not turned on for this workspace." testid="founder-off-box" /></div>;
   }
@@ -48,12 +50,12 @@ export default function FounderDashboard() {
     <div className="min-h-full px-4 py-6 md:px-8 md:py-8" style={{ background: V.bg, color: V.ink }} data-testid="founder-dashboard">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <nav className="flex flex-wrap gap-1" aria-label="Founder dashboard tabs">
-          {ctx.tabs.map((t) => (
+          {ctx.tabs.filter((t) => !(t === 'journey' && view === 'b2c')).map((t) => (
             <NavLink key={t} to={`/app/founder/${t}${view ? `?view=${view}` : ''}`} data-testid={`founder-tab-${t}`}
               className="rounded-full px-4 py-1.5 text-sm transition-colors"
               style={({ isActive }) => ({ background: isActive ? V.primary : 'transparent', color: isActive ? 'var(--theme-bg)' : V.muted, border: `1px solid ${isActive ? V.primary : V.line}` })}>
               {LABELS[t]}
-              {t === 'today' && ctx.decisions_count > 0 && <span data-testid="founder-today-badge" className="ml-2 rounded-full px-1.5 text-xs font-semibold" style={{ background: V.coral, color: '#fff' }} aria-label={`${ctx.decisions_count} decisions waiting`}>{ctx.decisions_count}</span>}
+              {t === 'today' && (badge ?? ctx.decisions_count) > 0 && <span data-testid="founder-today-badge" className="ml-2 rounded-full px-1.5 text-xs font-semibold" style={{ background: V.coral, color: '#fff' }} aria-label={`${badge ?? ctx.decisions_count} decisions waiting`}>{badge ?? ctx.decisions_count}</span>}
             </NavLink>))}
         </nav>
         <div className="flex items-center gap-3">
@@ -68,7 +70,7 @@ export default function FounderDashboard() {
         </div>
       </div>
       <SetupBanner ctx={ctx} />
-      <Page view={view} ctx={ctx} openRecords={setRecords} />
+      <Page view={view} ctx={ctx} openRecords={setRecords} onCount={setBadge} />
       <RecordsDrawer open={records} view={view} onClose={closeRecords} />
     </div>
   );
