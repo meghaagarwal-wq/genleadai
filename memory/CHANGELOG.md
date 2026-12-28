@@ -1352,3 +1352,11 @@ panel with Google Ads / Apollo / Serper / Website Pixel cards.
 - Old leads NOT re-labelled: preview script backend/scripts/preview_channel_normalization.py (read-only)
 - Test suite is dominated by login rate limit (10/min) cascades; rerun failing files one by one with 65s gaps
 - Next: wait for "approve 1A"
+
+## 2026-12-28 — Founder dashboard 1A-1 built (1A-2 NOT approved)
+- Backend: services/metrics/{repository,money,fx,tz,leads,calc,checks,definitions,narrate,service,demo_seed}.py, services/connectors/csv_import.py, routes/founder.py (/api/founder/*), TaskType.FOUNDER_EXPLAIN
+- Frontend: workspace/pages/founder/* at /app/founder/:tab (today, channels, pipeline, sources); sidebar item behind fd_settings.enabled; owners/admins land there once per session when enabled
+- Demo: ten_demo only, source=demo, is_demo=True, re-dated to the current month on /context
+- Tests: tests/test_founder_1a1.py (31), tests/test_founder_api_e2e.py (19, live URL)
+- Known: app top bar (theme toggle, notifications) overflows at 375px — existing AppLayout, not changed
+- Next: wait for "approve 1A-2" (journey engine fixes + Journey tab)

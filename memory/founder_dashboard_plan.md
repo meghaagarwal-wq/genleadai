@@ -54,3 +54,7 @@ New: Accounts board (journey_stage on fd journey state, never CRM stage), stop_a
 6. HubSpot first in 1B.
 Corrections: ₹14.0 L = "Existing customers" row, separate from "Unknown"; channels + existing + unknown = total. Hide late-invoice and late-delivery decisions until Phase 3. Deal activity from CSV in 1A; missing = "not tracked".
 Split: 1A-1 (data model, calc, checks, CSV import, Today/Channels/Pipeline/Sources) then STOP; 1A-2 (5 journey engine fixes + tests, then Journey tab) then STOP.
+
+
+## Status
+- 1A-1 DONE 2026-12-28 (commits a6d86e1 checkpoint, 4161773 fixes). Waiting for 'approve 1A-2'.
