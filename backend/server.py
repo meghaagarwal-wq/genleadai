@@ -64,6 +64,9 @@ load_dotenv()
 UPLOADS_DIR = os.environ.get("UPLOADS_DIR") or "/app/backend/uploads"
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 
+import email_switch  # noqa: E402
+email_switch.install()
+
 app = FastAPI(title="GenLeadAI LMS API")
 
 # CORS — restricted to known frontend origins. Wildcard removed per iter105 P1 fix.

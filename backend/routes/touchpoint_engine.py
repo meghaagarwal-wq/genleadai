@@ -492,9 +492,13 @@ async def _send_email(tenant: dict, to_email: str, name: str, body: str, row: di
 # ─── Background loop ────────────────────────────────────────────────────────
 async def engine_tick() -> dict:
     """Pick due touchpoints and fire them. Capped at 30 per tick to avoid stampede."""
+    import email_switch
     now_iso = _now_iso()
+    q = {"status": "pending", "scheduled_for": {"$lte": now_iso}}
+    if not email_switch.is_enabled():  # email steps wait until the admin turns email back on
+        q["channel"] = {"$ne": "email"}
     cursor = log_col.find(
-        {"status": "pending", "scheduled_for": {"$lte": now_iso}},
+        q,
         {"_id": 0},
     ).limit(30)
     rows = list(cursor)

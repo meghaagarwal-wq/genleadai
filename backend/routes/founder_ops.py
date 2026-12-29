@@ -243,7 +243,8 @@ def run_tenant(tenant: dict, now: Optional[datetime] = None) -> dict:
     period = ctx.today.strftime("%Y-%m")
     active = repo.find(ctx.tenant_id, "fd_report_recipients", {"status": "active"})
     out = {"alerts": 0, "reports": 0}
-    if ctx.is_demo:
+    import email_switch
+    if ctx.is_demo or not email_switch.is_enabled():
         return out
     pending = warn.pending_alerts(ctx.tenant_id, period, ctx.view)
     alert_to = [r for r in active if r.get("alerts") and r["audience"] == "founder"]

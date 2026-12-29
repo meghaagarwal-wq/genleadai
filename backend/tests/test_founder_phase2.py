@@ -168,7 +168,12 @@ def test_scheduled_send_happens_once_and_retries_failures(made, outbox, monkeypa
     assert repo.find_one(t["id"], "fd_report_sends", {"recipient_id": r2["id"]})["attempts"] == 3
 
 
-def test_run_tenant_sends_due_reports_and_alerts_once(made, outbox):
+def test_run_tenant_sends_due_reports_and_alerts_once(made, outbox, monkeypatch):
+    import email_switch
+    monkeypatch.setattr(email_switch, "is_enabled", lambda: False)
+    t0 = _tenant(); made.append(t0["id"]); _b2b(t0); _recipient(t0, "me@co.in", "founder")
+    assert founder_ops.run_tenant(t0, datetime(2026, 12, 28, 3, 0, tzinfo=timezone.utc)) == {"alerts": 0, "reports": 0}
+    monkeypatch.setattr(email_switch, "is_enabled", lambda: True)
     t = _tenant(); made.append(t["id"]); _b2b(t)
     _recipient(t, "me@co.in", "founder")
     _recipient(t, "pending@co.in", "investor", status="pending_confirmation")

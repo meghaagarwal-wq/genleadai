@@ -317,6 +317,41 @@ const AdminUsage = () => {
   );
 };
 
+const EmailSwitch = () => {
+  const [s, setS] = useState(null);
+  const load = useCallback(() => api.get('/api/admin/email-switch').then((r) => setS(r.data)).catch(() => toast.error('Could not load email switch')), []);
+  useEffect(() => { load(); }, [load]);
+  const flip = async () => {
+    const next = !s.enabled;
+    if (next && !window.confirm('Turn ALL outgoing emails back on? Waiting campaign and journey emails will start sending.')) return;
+    try { setS((await api.post('/api/admin/email-switch', { enabled: next })).data); toast.success(next ? 'Emails are on' : 'All emails stopped'); }
+    catch (e) { toast.error('Could not change the switch'); }
+  };
+  if (!s) return null;
+  return (
+    <div data-testid="email-switch-card" className={`border rounded-xl p-5 mb-4 ${s.enabled ? 'border-slate-200 bg-white' : 'border-red-300 bg-red-50'}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Outgoing email (whole app)</div>
+          <div data-testid="email-switch-status" className={`text-lg font-bold ${s.enabled ? 'text-emerald-700' : 'text-red-700'}`}>{s.enabled ? 'On — emails are being sent' : 'Stopped — no email leaves the app'}</div>
+          <div className="text-xs text-slate-500 mt-1">
+            {s.changed_at ? `Changed by ${s.changed_by} on ${new Date(s.changed_at).toLocaleString()}. ` : ''}
+            {!s.enabled && `${s.blocked_since_change} email(s) blocked since. Campaign and journey emails wait and send once you turn this on; one-off emails (logins, password resets, reports) are not sent later.`}
+          </div>
+        </div>
+        <button type="button" onClick={flip} data-testid="email-switch-toggle" className={`px-4 py-2 rounded-lg text-sm font-semibold text-white ${s.enabled ? 'bg-red-600' : 'bg-emerald-600'}`}>
+          {s.enabled ? 'Stop all emails' : 'Turn emails back on'}
+        </button>
+      </div>
+      {!s.enabled && s.recent_blocked.length > 0 && (
+        <ul className="mt-3 text-xs text-slate-600 space-y-1" data-testid="email-switch-blocked">
+          {s.recent_blocked.slice(0, 8).map((b, i) => <li key={i}>{new Date(b.at).toLocaleString()} · {(b.to || []).join(', ')} · {b.subject}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+};
+
 const AdminSystem = () => {
   const [data, setData] = useState(null);
   useEffect(() => {
@@ -334,6 +369,7 @@ const AdminSystem = () => {
     <div data-testid="admin-system">
       <h1 className="text-2xl font-bold text-slate-900 mb-1">System Health</h1>
       <p className="text-sm text-slate-600 mb-6">Background jobs and integration errors — last 24 hours.</p>
+      <EmailSwitch />
 
       <div className="border border-slate-200 rounded-xl p-5 bg-white mb-4">
         <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Recent actions (audit log)</div>

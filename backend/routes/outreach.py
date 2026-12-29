@@ -718,6 +718,11 @@ async def _send_one(status_row: dict) -> Dict[str, Any]:
         ccs_col.update_one({"id": status_row["id"]}, {"$set": {"status": EMAIL_BACKLOG_STATUS, "held_at": _now_iso()}})
         return {"ok": False, "error": "held:email_backlog"}
 
+    # Admin switched all email off: leave the step waiting, untouched.
+    import email_switch
+    if touchpoint.get("channel") == "email" and not email_switch.is_enabled():
+        return {"ok": False, "error": "paused:emails_off"}
+
     # Email gate: skip only this step, keep the contact in the campaign.
     if touchpoint.get("channel") == "email":
         gate = can_send_email(lead)

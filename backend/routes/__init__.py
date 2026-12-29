@@ -208,6 +208,7 @@ def register_all_routes(app: FastAPI) -> None:
     from .demo_recording import router as demo_recording_router
     from .founder import router as founder_router
     from .founder_ops import router as founder_ops_router
+    from .email_switch import router as email_switch_router
 
     # iter176 — Demo analytics (view logs)
     from .demo_analytics import router as demo_analytics_router
@@ -285,5 +286,6 @@ def register_all_routes(app: FastAPI) -> None:
         demo_analytics_router,
         founder_router,
         founder_ops_router,
+        email_switch_router,
     ):
         app.include_router(router)

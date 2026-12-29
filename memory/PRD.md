@@ -2144,3 +2144,9 @@ See memory/founder_dashboard_plan.md (plan + user answers) and memory/CHANGELOG.
 - P1: WhatsApp strict consent for existing journeys (waiting on user yes).
 - P2: Monday plan, decision log, forecast record view (rest of Phase 2); Phase 3 Business tab; Phase 4 Ask ARIA.
 - Known gap: /api/demo-recording/upload is still public.
+
+## 2026-12-29 — App-wide email off switch (user: "stop potential emails", stop EVERY email until turned back on)
+- `backend/email_switch.py` wraps `resend.Emails.send` (installed in server.py before any route). If there is no record in `app_settings` {key: outbound_email}, emails are stopped. Each blocked send is logged in `email_blocked_log`.
+- Campaign (outreach.py) and journey (touchpoint_engine) email steps wait without failing. Founder reports and alerts are skipped while emails are off.
+- Master admin: GET/POST /api/admin/email-switch, with a card on /admin/system ("Turn emails back on").
+- Tests: backend/tests/test_email_switch.py
